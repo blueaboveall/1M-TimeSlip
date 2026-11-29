@@ -1,0 +1,417 @@
+/* 100만원 타임슬립 — 게임 규칙 엔진
+   규칙 출처: 노션 '자산별 게임 규칙', '데이터 빈 곳 처리 / 세후 월급 / 멈춤 기준', '투자자 유형 (v1)'
+   🔧 표시는 게임을 위한 단순화(기획서 '모델링 가정') */
+'use strict';
+
+const START_CASH = 1000000;
+const REASONS = ['더 오를 것 같아서', '뉴스를 보고', '주변 이야기를 듣고', '손해 보기 싫어서', '그냥 감으로'];
+const BOND_TYPES = {
+  gov3:  { name: '나라채 3년',     years: 3,  risk: 2 },
+  gov10: { name: '나라채 10년',    years: 10, risk: 2 },
+  aa3:   { name: '우량회사채 3년', years: 3,  risk: 2 },
+  bbb3:  { name: '위험회사채 3년', years: 3,  risk: 3 },
+};
+const BLUE_CHIPS = ['A반도체', 'B자동차'];       // 우량주 (위험 점수 4), 나머지는 테마주 (5)
+const MARGIN_OWN = 0.45;                          // 빚투 보증금률 45%
+const MARGIN_KEEP = 1.40;                         // 담보비율 140%
+const RISK_WARN = {
+  bond: '중간에 팔면 금리에 따라 원금보다 적게 받을 수 있어요.',
+  bbb3: '회사가 어려워지면 원금을 잃을 수 있어요.',
+  price: '가격이 떨어지면 원금보다 적어질 수 있어요.',
+  margin: '떨어지면 손실이 커지고, 강제로 팔릴 수 있어요.',
+};
+
+/* 이자소득세 (주민세 포함, 지급 시점 기준)
+   1998.1~9 22% · 1998.10~1999 24.2% (서울신문 1998-10-12, 1999-03-15)
+   2000 22% (소득세 20%, 매일신문 1999-08-17) · 2001~2004 16.5% (서울신문 2001-02-05)
+   2005~ 15.4% (소득세 14%, 매일신문 2004-12-27) */
+function interestTax(ym) {
+  if (ym < '1998-10') return 0.22;
+  if (ym < '2000-01') return 0.242;
+  if (ym < '2001-01') return 0.22;
+  if (ym < '2005-01') return 0.165;
+  return 0.154;
+}
+/* 증권거래세: 1996~2019.5 코스피·코스닥 0.3% (농특세 포함). S1 전 기간 0.3% */
+function stockTax(ym) { return ym < '2019-06' ? 0.003 : 0.0025; }
+/* 금: ~2003.6 골드바(살 때 +10%), 2003.7~2014.2 금통장(2010.12부터 판 이익의 15.4%), 2014.3~ KRX 금계좌 */
+function goldMethod(ym) {
+  if (ym < '2003-07') return { name: '골드바', buyFee: 0.10, gainTax: 0 };
+  if (ym < '2014-03') return { name: '금통장', buyFee: 0, gainTax: ym >= '2010-12' ? 0.154 : 0 };
+  return { name: 'KRX 금계좌', buyFee: 0, gainTax: 0 };
+}
+function addMonths(ym, n) {
+  let [y, m] = ym.split('-').map(Number);
+  m += n; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1;
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function monthsBetween(a, b) { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); }
+
+/* 채권 가격: 남은 이자와 원금을 지금의 같은 종류 채권 금리로 할인 (6개월마다 이자) 🔧 */
+function bondPrice(face, coupon, monthsLeft, monthsToCoupon, y) {
+  if (monthsLeft <= 0) return face;
+  const r = y / 100 / 2, c = face * coupon / 100 / 2;
+  let pv = 0, t = monthsToCoupon;
+  while (t <= monthsLeft + 1e-9) { pv += c / Math.pow(1 + r, t / 6); t += 6; }
+  pv += face / Math.pow(1 + r, monthsLeft / 6);
+  return pv;
+}
+
+class Game {
+  constructor(data, sc, opts = {}) {
+    this.D = data; this.sc = sc;
+    this.mode = opts.mode || 'normal';
+    this.principle = opts.principle || null;
+    const M = data.months[sc], P = data.pauses[sc];
+    this.months = M.months; this.stockNames = Object.keys(M.stocks);
+    this.start = M.start; this.end = M.end;
+    this.events = data.events.events[sc] || [];
+    this.friends = data.events.friends;
+    // 진행 단계: 멈춤 달만 주 단위
+    const pauseBy = {}; P.pauses.forEach(p => { pauseBy[p.ym] = p; });
+    this.steps = [];
+    this.months.forEach((m, mi) => {
+      const p = pauseBy[m.ym];
+      if (p && P.weekly[m.ym]) {
+        const wk = P.weekly[m.ym];
+        wk.forEach((w, wi) => this.steps.push({ mi, ym: m.ym, w: w.w, nw: wk.length, date: w.date, px: w, first: wi === 0, last: wi === wk.length - 1, pause: w.w === p.week ? p : null }));
+      } else {
+        this.steps.push({ mi, ym: m.ym, w: 0, nw: 0, date: m.date, px: m, first: true, last: true, pause: null });
+      }
+    });
+    this.i = -1;
+    this.s = {
+      cash: START_CASH, debt: 0,
+      deposits: [], savings: [], bonds: [],
+      gold: { g: 0, cost: 0 },
+      stocks: {}, margin: {},
+      fund: { units: 0, cost: 0 }, etf: { n: 0, cost: 0 }, lev: { n: 0, cost: 0 },
+    };
+    this.stockNames.forEach(n => { this.s.stocks[n] = { n: 0, cost: 0 }; this.s.margin[n] = { n: 0, cost: 0, loan: 0 }; });
+    this.invested = START_CASH;          // 넣은 돈 (시작 100만원 + 매달 월급 − 생활비)
+    this.flows = [{ mi: 0, amt: START_CASH }];
+    this.history = [];                   // 단계별 총자산
+    this.log = [];                       // 거래·결정 기록
+    this.notices = [];                   // 이번 단계 알림 (만기 등)
+    this.firstWarn = {};
+    this.forced = [];                    // 반대매매 기록
+    this.riskMonthly = [];               // 매달 위험 점수
+    this.mixMonthly = [];                // 매달 자산군 비중
+    this.pauseRecords = [];
+    this.pendingMaturity = [];
+  }
+
+  get step() { return this.steps[this.i]; }
+  get month() { return this.months[this.step.mi]; }
+  get done() { return this.i >= this.steps.length - 1; }
+
+  /* ---- 시간 표시 (연도는 숨김) ---- */
+  label(st = this.step, withWeek = true) {
+    const y = Math.floor(st.mi / 12) + 1, m = st.mi % 12 + 1;
+    return `${y}년차 ${m}월` + (withWeek && st.w ? ` ${st.w}주` : '');
+  }
+  realYear(mi) { return this.start + Math.floor(mi / 12); }
+
+  /* ---- 가격 ---- */
+  px(name) { return this.step.px.stocks[name]; }
+  get kospi() { return this.step.px.kospi; }
+  get fundPx() { return this.step.px.k200; }
+  get etfPx() { return this.step.px.kodex200; }
+  get levPx() { return this.step.px.lev; }
+  get goldPx() { return this.month.gold_g; }
+  get goldOpen() { return this.step.last; }       // 금은 매달 한 번(그달 마지막 단계), 월평균 가격 🔧
+  bondYield(t) { return this.month.bond[t]; }
+  marginRate() { return this.month.loan + 3; }    // 가계대출 + 3%p 🔧
+
+  /* ---- 평가 ---- */
+  bondValue(b) {
+    const y = this.bondYield(b.type);
+    const left = monthsBetween(this.step.ym, b.maturity);
+    if (y == null) return b.face;
+    const toC = monthsBetween(this.step.ym, b.nextCoupon);
+    return bondPrice(b.face, b.rate, left, Math.max(toC, 0.0001), y);
+  }
+  values() {
+    const s = this.s, v = {};
+    v.cash = s.cash;
+    v.dep = s.deposits.reduce((a, d) => a + d.amt, 0);
+    v.sav = s.savings.reduce((a, d) => a + d.paid.length * d.monthly, 0);
+    v.bond = s.bonds.reduce((a, b) => a + this.bondValue(b), 0);
+    v.gold = s.gold.g * this.goldPx;
+    v.stock = this.stockNames.reduce((a, n) => a + s.stocks[n].n * (this.px(n) || 0), 0);
+    v.margin = this.stockNames.reduce((a, n) => a + s.margin[n].n * (this.px(n) || 0) - s.margin[n].loan, 0);
+    v.fund = s.fund.units * this.fundPx;
+    v.etf = s.etf.n * (this.etfPx || 0);
+    v.lev = s.lev.n * (this.levPx || 0);
+    v.debt = -s.debt;
+    v.total = Object.values(v).reduce((a, x) => a + x, 0);
+    return v;
+  }
+  total() { return this.values().total; }
+  /* 위험 점수 (투자자 유형 v1 2번 표) */
+  riskScore() {
+    const s = this.s; let w = 0, sum = 0;
+    const add = (val, sc) => { if (val > 0) { w += val; sum += val * sc; } };
+    add(s.cash, 0);
+    add(s.deposits.reduce((a, d) => a + d.amt, 0) + s.savings.reduce((a, d) => a + d.paid.length * d.monthly, 0), 1);
+    s.bonds.forEach(b => add(this.bondValue(b), BOND_TYPES[b.type].risk));
+    add(s.gold.g * this.goldPx, 3);
+    add(s.fund.units * this.fundPx + s.etf.n * (this.etfPx || 0), 3);
+    this.stockNames.forEach(n => add(s.stocks[n].n * (this.px(n) || 0), BLUE_CHIPS.includes(n) ? 4 : 5));
+    this.stockNames.forEach(n => add(s.margin[n].n * (this.px(n) || 0), 6));
+    add(s.lev.n * (this.levPx || 0), 6);
+    return w ? sum / w : 0;
+  }
+  mix() {
+    const v = this.values();
+    const g = { 현금: v.cash, 예금: v.dep, 적금: v.sav, 채권: v.bond, 금: v.gold, '지수 투자': v.fund + v.etf, 주식: v.stock, '빚투·레버리지': Math.max(v.margin, 0) + v.lev };
+    return g;
+  }
+
+  /* ---- 진행 ---- */
+  advance() {
+    if (this.done) return false;
+    this.i++;
+    const st = this.step, m = this.month, s = this.s;
+    this.notices = [];
+    if (st.first && st.mi > 0) {
+      // 월급 → 현금, 생활비 빠짐
+      s.cash += m.salary - m.living;
+      this.invested += m.salary - m.living;
+      this.flows.push({ mi: st.mi, amt: m.salary - m.living });
+      // 남은 빚(반대매매 뒤) 월급으로 갚기
+      if (s.debt > 0) { const pay = Math.min(s.debt, Math.max(s.cash, 0)); s.debt -= pay; s.cash -= pay; if (pay) this.notices.push(`남은 빚 ₩${fmt(pay)}을 월급에서 갚았어요.`); }
+      // 빚투 이자 (월 단위)
+      this.stockNames.forEach(n => {
+        const mg = s.margin[n]; if (!mg.loan) return;
+        const it = mg.loan * this.marginRate() / 100 / 12;
+        const pay = Math.min(it, Math.max(s.cash, 0));
+        s.cash -= pay; mg.loan += it - pay;            // 현금이 모자라면 빌린 돈에 더해짐 🔧
+      });
+      this._maturities();
+      this._savingsPay();
+      this._coupons();
+    } else if (st.mi === 0 && st.first) {
+      // 첫 달: 월급 첫 지급
+      s.cash += m.salary - m.living; this.invested += m.salary - m.living; this.flows[0].amt += m.salary - m.living;
+    }
+    this._marginCheck();
+    const tot = this.total();
+    this.history.push({ i: this.i, mi: st.mi, w: st.w, nw: st.nw, date: st.date, total: tot, invested: this.invested, pause: !!st.pause });
+    if (st.last) { this.riskMonthly.push(this.riskScore()); this.mixMonthly.push(this.mix()); }
+    return true;
+  }
+  _maturities() {
+    const s = this.s, ym = this.step.ym, tax = interestTax(ym);
+    const keep = [];
+    s.deposits.forEach(d => {
+      if (d.maturity <= ym) {
+        const interest = d.amt * d.rate / 100 * (1 - tax);
+        this.pendingMaturity.push({ kind: 'dep', amt: d.amt, interest, rate: d.rate });
+      } else keep.push(d);
+    });
+    s.deposits = keep;
+    const keepS = [];
+    s.savings.forEach(sv => {
+      if (sv.maturity <= ym) {
+        const pr = sv.paid.length * sv.monthly;
+        const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * (12 - k) / 12, 0);
+        const interest = gross * (1 - tax);
+        s.cash += pr + interest;
+        this.notices.push(`적금 만기! 원금 ₩${fmt(pr)} + 이자 ₩${fmt(interest)}(세후)가 현금으로 들어왔어요. 연 ${sv.rate}%였지만 받은 이자는 원금의 ${(interest / Math.max(pr, 1) * 100).toFixed(1)}%예요.`);
+        this.log.push({ i: this.i, mi: this.step.mi, asset: '적금', act: '만기', amt: pr + interest, auto: true });
+      } else keepS.push(sv);
+    });
+    s.savings = keepS;
+    const keepB = [];
+    s.bonds.forEach(b => {
+      if (b.maturity <= ym) {
+        s.cash += b.face;
+        this.notices.push(`${BOND_TYPES[b.type].name} 만기! 원금 ₩${fmt(b.face)}이 돌아왔어요.`);
+        this.log.push({ i: this.i, mi: this.step.mi, asset: '채권', act: '만기', amt: b.face, auto: true });
+      } else keepB.push(b);
+    });
+    s.bonds = keepB;
+  }
+  settleMaturity(renew) {
+    const s = this.s;
+    this.pendingMaturity.forEach(p => {
+      const total = p.amt + p.interest;
+      if (renew) {
+        const amt = Math.floor(total / 10000) * 10000;
+        s.cash += total - amt;
+        s.deposits.push({ amt, rate: this.month.dep, start: this.step.ym, maturity: addMonths(this.step.ym, 12) });
+        this.log.push({ i: this.i, mi: this.step.mi, asset: '예금', act: '다시 1년', amt, auto: true });
+      } else {
+        s.cash += total;
+        this.log.push({ i: this.i, mi: this.step.mi, asset: '예금', act: '만기 받기', amt: total, auto: true });
+      }
+    });
+    this.pendingMaturity = [];
+  }
+  _savingsPay() {
+    const s = this.s;
+    s.savings.forEach(sv => {
+      const k = monthsBetween(sv.start, this.step.ym);       // 0..11
+      if (k <= 0 || k > 11) return;
+      if (s.cash >= sv.monthly) { s.cash -= sv.monthly; sv.paid.push(k); }
+      else this.notices.push(`현금이 부족해서 이번 달 적금 ₩${fmt(sv.monthly)}을 못 넣었어요.`);
+    });
+  }
+  _coupons() {
+    const s = this.s, ym = this.step.ym, tax = interestTax(ym);
+    s.bonds.forEach(b => {
+      while (b.nextCoupon <= ym && b.nextCoupon <= b.maturity) {
+        const c = b.face * b.rate / 100 / 2 * (1 - tax);
+        s.cash += c; b.nextCoupon = addMonths(b.nextCoupon, 6);
+      }
+    });
+  }
+  _marginCheck() {
+    // 담보비율 140% 아래면 반대매매. 🔧 실제는 2영업일 뒤 → 게임은 그 단계 종가로 정리
+    const s = this.s;
+    this.stockNames.forEach(n => {
+      const mg = s.margin[n]; const p = this.px(n);
+      if (!mg.n || !p) return;
+      const ratio = mg.n * p / mg.loan;
+      if (ratio < MARGIN_KEEP) {
+        const proceeds = mg.n * p * (1 - stockTax(this.step.ym));
+        const left = proceeds - mg.loan;
+        if (left >= 0) s.cash += left; else s.debt += -left;
+        this.forced.push({ i: this.i, mi: this.step.mi, name: n, n: mg.n, price: p, loss: mg.cost - left });
+        this.notices.push(`⚠️ ${n} 빚투의 담보비율이 ${Math.round(ratio * 100)}%로 140% 아래라 ${mg.n}주가 강제로 팔렸어요(반대매매).` + (left < 0 ? ` 남은 빚 ₩${fmt(-left)}은 다음 월급부터 갚아요.` : ''));
+        this.log.push({ i: this.i, mi: this.step.mi, asset: '빚투', act: '반대매매', name: n, amt: proceeds, auto: true });
+        s.margin[n] = { n: 0, cost: 0, loan: 0 };
+      }
+    });
+  }
+
+  /* ---- 거래 ---- */
+  _rec(o) { this.log.push(Object.assign({ i: this.i, mi: this.step.mi, w: this.step.w, pause: !!this.step.pause }, o)); }
+  warnOnce(key) { if (this.firstWarn[key]) return null; this.firstWarn[key] = 1; return RISK_WARN[key] || RISK_WARN.price; }
+
+  deposit(amt, why) {
+    if (amt <= 0 || amt > this.s.cash) return '현금이 부족해요.';
+    this.s.cash -= amt;
+    this.s.deposits.push({ amt, rate: this.month.dep, start: this.step.ym, maturity: addMonths(this.step.ym, 12) });
+    this._rec({ asset: '예금', act: '넣기', amt, ...why });
+  }
+  depositCancel(idx, why) {
+    const d = this.s.deposits[idx]; if (!d) return;
+    const held = monthsBetween(d.start, this.step.ym);
+    const interest = d.amt * d.rate / 100 * held / 12 * 0.5 * (1 - interestTax(this.step.ym)); // 약정 이자의 절반 🔧
+    this.s.cash += d.amt + interest; this.s.deposits.splice(idx, 1);
+    this._rec({ asset: '예금', act: '중도 해지', amt: d.amt + interest, ...why });
+  }
+  savingsOpen(monthly, why) {
+    if (monthly <= 0 || monthly > this.s.cash) return '현금이 부족해요.';
+    this.s.cash -= monthly;
+    this.s.savings.push({ monthly, rate: this.month.sav, start: this.step.ym, maturity: addMonths(this.step.ym, 12), paid: [0] });
+    this._rec({ asset: '적금', act: '가입', amt: monthly, ...why });
+  }
+  savingsCancel(idx, why) {
+    const sv = this.s.savings[idx]; if (!sv) return;
+    const pr = sv.paid.length * sv.monthly;
+    const now = monthsBetween(sv.start, this.step.ym);
+    const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * Math.max(now - k, 0) / 12, 0);
+    const interest = gross * 0.5 * (1 - interestTax(this.step.ym));
+    this.s.cash += pr + interest; this.s.savings.splice(idx, 1);
+    this._rec({ asset: '적금', act: '중도 해지', amt: pr + interest, ...why });
+  }
+  bondBuy(type, amt, why) {
+    if (this.bondYield(type) == null) return '아직 없는 채권이에요.';
+    if (amt <= 0 || amt > this.s.cash) return '현금이 부족해요.';
+    const ym = this.step.ym;
+    this.s.cash -= amt;
+    this.s.bonds.push({ type, face: amt, rate: this.bondYield(type), start: ym, maturity: addMonths(ym, BOND_TYPES[type].years * 12), nextCoupon: addMonths(ym, 6) });
+    this._rec({ asset: '채권', act: '사기', name: BOND_TYPES[type].name, amt, ...why });
+  }
+  bondSell(idx, why) {
+    const b = this.s.bonds[idx]; if (!b) return;
+    const v = this.bondValue(b);                       // 매매차익 비과세
+    this.s.cash += v; this.s.bonds.splice(idx, 1);
+    this._rec({ asset: '채권', act: '팔기', name: BOND_TYPES[b.type].name, amt: v, ...why });
+  }
+  goldBuy(g, why) {
+    if (!this.goldOpen) return '금은 그달 마지막 주에만 사고팔 수 있어요.';
+    const gm = goldMethod(this.step.ym), cost = g * this.goldPx * (1 + gm.buyFee);
+    if (g <= 0 || cost > this.s.cash) return '현금이 부족해요.';
+    this.s.cash -= cost; this.s.gold.g += g; this.s.gold.cost += cost;
+    this._rec({ asset: '금', act: '사기', n: g, amt: cost, ...why });
+  }
+  goldMaxBuy() { const gm = goldMethod(this.step.ym); return Math.floor(this.s.cash / (this.goldPx * (1 + gm.buyFee))); }
+  goldSell(g, why) {
+    if (!this.goldOpen) return '금은 그달 마지막 주에만 사고팔 수 있어요.';
+    const G = this.s.gold; if (g <= 0 || g > G.g) return '가진 금보다 많아요.';
+    const avg = G.cost / G.g, gross = g * this.goldPx, gain = gross - avg * g;
+    const tax = gain > 0 ? gain * goldMethod(this.step.ym).gainTax : 0;
+    this.s.cash += gross - tax; G.cost -= avg * g; G.g -= g;
+    this._rec({ asset: '금', act: '팔기', n: g, amt: gross - tax, ...why });
+  }
+  stockBuy(name, n, why) {
+    const p = this.px(name); if (!p) return '아직 상장 전이에요.';
+    if (n <= 0 || n * p > this.s.cash) return '현금이 부족해요.';
+    const h = this.s.stocks[name]; this.s.cash -= n * p; h.n += n; h.cost += n * p;
+    this._rec({ asset: '주식', act: '사기', name, n, price: p, amt: n * p, ...why });
+  }
+  stockSell(name, n, why) {
+    const p = this.px(name), h = this.s.stocks[name]; if (n <= 0 || n > h.n) return '가진 주식보다 많아요.';
+    const gross = n * p, net = gross * (1 - stockTax(this.step.ym)), avg = h.cost / h.n;
+    this.s.cash += net; h.cost -= avg * n; h.n -= n;
+    this._rec({ asset: '주식', act: '팔기', name, n, price: p, amt: net, ...why });
+  }
+  fundBuy(amt, why) {
+    if (amt <= 0 || amt > this.s.cash) return '현금이 부족해요.';
+    this.s.cash -= amt; this.s.fund.units += amt / this.fundPx; this.s.fund.cost += amt;
+    this._rec({ asset: '지수 투자', act: '사기', name: '인덱스 펀드', amt, ...why });
+  }
+  fundSell(amt, why) {
+    const F = this.s.fund, val = F.units * this.fundPx;
+    if (amt <= 0 || amt > val + 1) return '가진 펀드보다 많아요.';
+    const u = Math.min(F.units, amt / this.fundPx), frac = u / F.units;
+    this.s.cash += u * this.fundPx; F.cost -= F.cost * frac; F.units -= u;
+    if (F.units < 1e-9) { F.units = 0; F.cost = 0; }
+    this._rec({ asset: '지수 투자', act: '팔기', name: '인덱스 펀드', amt: u * this.fundPx, ...why });
+  }
+  etfBuy(kind, n, why) {
+    const p = kind === 'lev' ? this.levPx : this.etfPx; if (!p) return '아직 상장 전이에요.';
+    if (n <= 0 || n * p > this.s.cash) return '현금이 부족해요.';
+    const h = this.s[kind]; this.s.cash -= n * p; h.n += n; h.cost += n * p;
+    this._rec({ asset: '지수 투자', act: '사기', name: kind === 'lev' ? '레버리지 ETF' : '지수 ETF', n, price: p, amt: n * p, ...why });
+  }
+  etfSell(kind, n, why) {
+    const p = kind === 'lev' ? this.levPx : this.etfPx, h = this.s[kind];
+    if (n <= 0 || n > h.n) return '가진 수량보다 많아요.';
+    const avg = h.cost / h.n; this.s.cash += n * p; h.cost -= avg * n; h.n -= n;   // 국내주식형 ETF 비과세·거래세 면제, 레버리지 세금 없음 🔧
+    this._rec({ asset: '지수 투자', act: '팔기', name: kind === 'lev' ? '레버리지 ETF' : '지수 ETF', n, price: p, amt: n * p, ...why });
+  }
+  marginMax(name) { const p = this.px(name); return p ? Math.floor(this.s.cash / (p * MARGIN_OWN)) : 0; }
+  marginBuy(name, n, why) {
+    const p = this.px(name); if (!p) return '아직 상장 전이에요.';
+    const cost = n * p, own = cost * MARGIN_OWN;
+    if (n <= 0 || own > this.s.cash) return '현금이 부족해요.';
+    const mg = this.s.margin[name]; this.s.cash -= own; mg.n += n; mg.cost += own; mg.loan += cost - own;
+    this._rec({ asset: '빚투', act: '빌려서 사기', name, n, price: p, amt: cost, own, ...why });
+  }
+  marginSell(name, n, why) {
+    const p = this.px(name), mg = this.s.margin[name]; if (n <= 0 || n > mg.n) return '가진 주식보다 많아요.';
+    const frac = n / mg.n, net = n * p * (1 - stockTax(this.step.ym)), repay = mg.loan * frac;
+    const left = net - repay;                          // 판 돈으로 빌린 돈부터 갚음
+    if (left >= 0) this.s.cash += left; else this.s.debt += -left;
+    mg.loan -= repay; mg.cost -= mg.cost * frac; mg.n -= n;
+    this._rec({ asset: '빚투', act: '팔고 갚기', name, n, price: p, amt: net, ...why });
+  }
+  marginRatio(name) { const mg = this.s.margin[name], p = this.px(name); return mg.loan ? mg.n * p / mg.loan : null; }
+  holdDecision(why) { this._rec({ asset: '-', act: '그대로', ...why }); }
+
+  /* ---- 이번 단계 소식 ---- */
+  newsNow() {
+    const st = this.step, prev = this.i > 0 ? this.steps[this.i - 1].date : '0000';
+    return this.events.filter(e => e.date > prev && e.date <= st.date);
+  }
+  newsUpTo(date) { return this.events.filter(e => e.date <= date); }
+  eventById(id) { return this.events.find(e => e.id === id); }
+}
+
+function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+function won(n) { return (n < 0 ? '−₩' : '₩') + fmt(Math.abs(n)); }
