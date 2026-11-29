@@ -37,7 +37,8 @@ function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id ===
 function bindTitle() {
   $$('[data-go]').forEach(b => b.onclick = () => {
     const go = b.dataset.go;
-    if (go === 'start') startGame(false);
+    if (go === 'start') show('scr-option');          // START → 시나리오·모드 고르기 → 시작
+    else if (go === 'play') startGame(false);
     else if (go === 'guide') startGame(true);
     else if (go === 'option') show('scr-option');
     else if (go === 'title') show('scr-title');
@@ -52,7 +53,9 @@ function segBind(sel, fn) {
   $$(sel + ' button').forEach(b => b.onclick = () => { if (b.disabled) return; $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); });
 }
 
+let guideOnly = false;
 function startGame(forceGuide) {
+  guideOnly = !!forceGuide;
   const sc = opt.sc === 'random' ? 'S1' : opt.sc;   // 시제품은 S1만
   G = new Game(DATA, sc, { mode: opt.mode, principle });
   feedItems = []; newsMain = null; newsMore = []; toastQ = []; drawer = null; queue = []; userStop = false;
@@ -67,20 +70,32 @@ function startGame(forceGuide) {
 
 /* ---------- 시간 ---------- */
 function blocked() { return userStop || queue.length || !$('#ov-pause').hidden || !$('#ov-menu').hidden || !$('#ov-small').hidden || !$('#coach').hidden || drawer; }
-function run() { running = true; schedule(); }
-function schedule() { clearTimeout(timer); if (running) timer = setTimeout(tick, SPEED[G.mode]); }
-function tick() {
-  if (blocked()) { timer = setTimeout(tick, 200); return; }
-  if (G.done) { finish(); return; }
-  step(); schedule();
+let elapsed = 0, lastT = 0;
+function run() { running = true; elapsed = 0; lastT = performance.now(); clearInterval(timer); timer = setInterval(loop, 50); }
+function loop() {                    // 멈춘 동안은 시간이 쌓이지 않음 → 다시 가면 남은 시간부터
+  const now = performance.now(), dt = now - lastT; lastT = now;
+  if (!running) return;
+  const b = blocked();
+  $('#g-timeline').classList.toggle('stopped', !!b);
+  if (b) return;
+  elapsed += dt;
+  if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(); return; } step(); }
+  drawFill();
+}
+function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조금씩 차오름
+  const st = G.step, f = $('#tl-fill'); if (!f) return;
+  const part = Math.min(1, elapsed / SPEED[G.mode]);
+  const inMonth = st.nw ? (st.w - 1 + part) / st.nw : part;
+  f.style.width = ((st.mi % 12 + inMonth) / 12 * 100).toFixed(2) + '%';
 }
 function toggleTime() {
   userStop = !userStop;
   $('#btn-time').textContent = userStop ? '▶' : 'Ⅱ';
   $('#btn-time').classList.toggle('on', userStop);
   $('#tl-now').classList.toggle('stop', userStop);
-  if (!userStop) schedule();
+  $('#g-timeline').classList.toggle('stopped', blocked() ? true : false);
 }
+
 function step(first) {
   G.advance();
   const news = G.newsNow();
@@ -93,8 +108,16 @@ function step(first) {
   if (st.last && st.mi % 12 === 11) yearToast(st.mi);
   if (G.pendingMaturity.length) queue.push(openMature);
   if (st.first && st.mi % 12 === 0) queue.push(openPlan);
-  if (st.pause) queue.push(() => openPause(st.pause));
+  if (st.pause) { h.news = pauseHeadline(st.pause); queue.push(() => openPause(st.pause)); }
   if (!first) nextInQueue();
+}
+function pauseHeadline(p) {
+  if (p.kind === 'drop') {
+    const pct = (G.kospi / p.peak - 1) * 100, idx = G.step.ym < '2005-12' && G.sc === 'S1' ? '종합주가지수' : '코스피';
+    const ev = G.newsNow().find(e => e.type === 'news');
+    return `${idx}가 최고점보다 ${Math.abs(pct).toFixed(1)}% 내려왔어요` + (ev ? ` · ${ev.text}` : '');
+  }
+  const ev = G.eventById(p.event); return ev ? ev.text : '';
 }
 function nextInQueue() {
   if (!$('#ov-small').hidden || !$('#ov-pause').hidden || !$('#coach').hidden) return;
@@ -126,12 +149,13 @@ function render() {
   const st = G.step, m = G.month, v = G.values();
   G.history[G.history.length - 1].total = v.total;
   const yr = Math.floor(st.mi / 12);
-  $$('#tl-cells span').forEach((c, k) => { c.className = k < yr ? 'done' : k === yr ? 'now' : ''; });
+  $$('#tl-cells span').forEach((c, k) => { c.className = k < yr ? 'done' : k === yr ? 'now' : ''; c.innerHTML = k === yr ? '<i id="tl-fill"></i>' : ''; });
+  drawFill();
   $('#tl-now').textContent = G.label();
   $('#m-total').textContent = won(v.total);
   $('#m-cash').textContent = won(v.cash);
-  $('#m-sal').textContent = '+' + won(m.salary);
-  $('#m-liv').textContent = '−' + won(m.living);
+  $('#m-sal').textContent = st.mi === 0 ? '다음 달부터' : '+' + won(m.salary);
+  $('#m-liv').textContent = st.mi === 0 ? '다음 달부터' : '−' + won(m.living);
   // 투자 손익: 지난 칸보다 (월급·생활비 빼고) 늘거나 준 돈
   const H = G.history, a = H[H.length - 1], b = H[H.length - 2];
   const pl = b ? (a.total - a.invested) - (b.total - b.invested) : 0;
@@ -175,15 +199,16 @@ function renderGraph() {
     `<text x="${X(hx(last)) + 10}" y="${ly1}" font-size="13" font-weight="900">총자산</text>` +
     `<text x="${X(hx(last)) + 10}" y="${ly2}" font-size="12" font-weight="700" fill="#4b535d">넣은 돈</text>` + ticks;
   svg.onmousemove = ev => {
-    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * VW;
-    let best = null, bd = 1e9; H.forEach(h => { const d = Math.abs(X(hx(h)) - sx); if (d < bd) { bd = d; best = h; } });
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * VW, sy = (ev.clientY - r.top) / r.height * VH;
+    let best = null, bd = 1e9;
+    H.forEach(h => { if (!h.pause) return; const d = Math.hypot(X(hx(h)) - sx, Y(h.total) - sy); if (d < bd) { bd = d; best = h; } });
     const tip = $('#graph-tip');
-    if (!best || bd > 30) { tip.hidden = true; return; }
-    tip.innerHTML = `<b>${G.label(G.steps[best.i])}</b>${best.news ? esc(best.news) : won(best.total)}`;
+    if (!best || bd > 14) { tip.hidden = true; svg.style.cursor = ''; return; }
+    svg.style.cursor = 'pointer';
+    tip.innerHTML = `<b>${G.label(G.steps[best.i])}</b>${esc(best.news || '')}`;
     tip.hidden = false;
-    const k = r.width / VW;
     tip.style.left = Math.min(X(hx(best)) + 12, VW - 270) + 'px';
-    tip.style.top = Math.max(Y(best.total) - 52, 0) + 'px';
+    tip.style.top = Math.max(Y(best.total) - 56, 0) + 'px';
   };
   svg.onmouseleave = () => { $('#graph-tip').hidden = true; };
 }
@@ -223,7 +248,7 @@ function reasonSet(asset, tab) {
   return tab ? 'sell' : 'buy';
 }
 function openDrawer(asset, tab, host, onDone, title) {
-  drawer = { asset, tab: tab || 0, prod: null, qty: 0, reason: 0, memo: '', msg: '', host: host || '#drawer', onDone: onDone || null, title };
+  drawer = { asset, tab: tab || 0, prod: null, qty: 0, reason: 0, memo: '', err: null, host: host || '#drawer', onDone: onDone || null, title };
   if (drawer.host === '#drawer') { $('#dock-cards').hidden = true; $('#drawer').hidden = false; }
   drawDrawer(); renderGraph();
 }
@@ -232,12 +257,13 @@ function closeDrawer() {
   if (drawer.host === '#drawer') { $('#drawer').hidden = true; $('#dock-cards').hidden = false; } else $(drawer.host).innerHTML = '';
   drawer = null; render();
 }
+function errTag(f) { return drawer.err && drawer.err.f === f ? `<span class="err">${esc(drawer.err.m)}</span>` : ''; }
 function moneyCol(label) {
-  return `<div class="dw-lab">${label}</div><input class="amt" id="dw-amt" inputmode="numeric" value="${drawer.qty ? '₩' + fmt(drawer.qty) : ''}" placeholder="₩0">
+  return `<div class="dw-lab">${label}${errTag('qty')}</div><input class="amt" id="dw-amt" inputmode="numeric" value="${drawer.qty ? '₩' + fmt(drawer.qty) : ''}" placeholder="₩0">
   <div class="adds"><button data-add="10000">+1만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button><button data-add="all">현금 전부</button></div>`;
 }
 function qtyCol(label, unit) {
-  return `<div class="dw-lab">${label}</div><div class="stepper"><button class="b" data-q="-1">−</button><input id="dw-qty" inputmode="numeric" value="${drawer.qty}"><button class="b" data-q="1">+</button><span class="u">${unit}</span><button class="max" data-q="max">최대</button></div>`;
+  return `<div class="dw-lab">${label}${errTag('qty')}</div><div class="stepper"><button class="b" data-q="-1">−</button><input id="dw-qty" inputmode="numeric" value="${drawer.qty}"><button class="b" data-q="1">+</button><span class="u">${unit}</span><button class="max" data-q="max">최대</button></div>`;
 }
 function whyCol() {
   const R = REASON_SETS[reasonSet(drawer.asset, drawer.tab)];
@@ -267,7 +293,7 @@ function drawDrawer() {
     if (!d.prod || m.bond[d.prod] == null) d.prod = 'gov3';
     const holds = s.bonds.map((b, k) => `<span class="hold">${BOND_TYPES[b.type].name} ${won(b.face)} · 연 ${b.rate}% · 만기 ${ymLabel(b.maturity)}<button data-cancel="${k}">팔기 ${won(g.bondValue(b))}</button></span>`).join('');
     if (buy) {
-      c1 = `<div class="dw-lab">종류</div><div class="chips two">${Object.entries(BOND_TYPES).map(([k, b]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${m.bond[k] == null ? 'disabled title="2000년 10월부터 있어요"' : ''}>${b.name}<small>${m.bond[k] != null ? '연 ' + m.bond[k] + '%' : '아직 없음'}</small></button>`).join('')}</div><div class="dw-info">산 달 금리로 고정 · 이자 6개월마다</div>`;
+      c1 = `<div class="dw-lab">종류${errTag('prod')}</div><div class="chips two">${Object.entries(BOND_TYPES).map(([k, b]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${m.bond[k] == null ? 'disabled title="2000년 10월부터 있어요"' : ''}>${b.name}<small>${m.bond[k] != null ? '연 ' + m.bond[k] + '%' : '아직 없음'}</small></button>`).join('')}</div><div class="dw-info">산 달 금리로 고정 · 이자 6개월마다</div>`;
       c2 = moneyCol('얼마?'); act = '사기 ▶';
       wkey = d.prod === 'bbb3' ? 'bbb3' : 'bond'; warn = RISK_WARN[wkey];
       if (s.bonds.length) row = `<span class="k">가진 채권</span><div class="holds">${holds}</div>`;
@@ -279,14 +305,14 @@ function drawDrawer() {
   } else if (A === '금') {
     const gm = goldMethod(g.step.ym);
     d.max = buy ? g.goldMaxBuy() : s.gold.g;
-    c1 = `<div class="dw-lab">상품</div><div class="pbox">${gm.name}</div><div class="dw-info">1g ${won(g.goldPx)} · 보유 ${fmt(s.gold.g)}g${gm.buyFee ? ' · 살 때 금값의 10%를 더 내요' : gm.gainTax ? ' · 팔 때 이익의 15.4% 세금' : ''}${g.goldOpen ? '' : '<br>금은 그달 마지막 주에만 사고팔 수 있어요'}</div>`;
+    c1 = `<div class="dw-lab">상품${errTag('prod')}</div><div class="pbox">${gm.name}</div><div class="dw-info">1g ${won(g.goldPx)} · 보유 ${fmt(s.gold.g)}g${gm.buyFee ? ' · 살 때 금값의 10%를 더 내요' : gm.gainTax ? ' · 팔 때 이익의 15.4% 세금' : ''}</div>`;
     c2 = qtyCol('몇 g?', 'g') + (d.qty ? `<div class="dw-info">${won(d.qty * g.goldPx * (buy ? 1 + gm.buyFee : 1))}</div>` : '');
     act = buy ? '사기 ▶' : '팔기 ▶'; if (buy) warn = RISK_WARN.price;
   } else if (A === '주식' || A === '빚투') {
     const mg = A === '빚투', key = mg ? 'margin' : 'stocks';
     const list = buy ? g.stockNames : g.stockNames.filter(n => s[key][n].n);
     if (!d.prod || !list.includes(d.prod) || !g.px(d.prod)) d.prod = list.find(n => g.px(n)) || null;
-    c1 = `<div class="dw-lab">종목</div><div class="chips">${list.map(n => `<button data-prod="${n}" class="${d.prod === n ? 'on' : ''}" ${g.px(n) ? '' : 'disabled title="상장 전"'}>${n}</button>`).join('') || '<span class="dw-info">가진 주식이 없어요</span>'}</div>`;
+    c1 = `<div class="dw-lab">종목${errTag('prod')}</div><div class="chips">${list.map(n => `<button data-prod="${n}" class="${d.prod === n ? 'on' : ''}" ${g.px(n) ? '' : 'disabled title="상장 전"'}>${n}</button>`).join('') || '<span class="dw-info">가진 주식이 없어요</span>'}</div>`;
     if (d.prod) {
       const p = g.px(d.prod), h = s[key][d.prod];
       d.max = buy ? (mg ? g.marginMax(d.prod) : Math.floor(s.cash / p)) : h.n;
@@ -330,33 +356,33 @@ function drawDrawer() {
     <button class="dw-x" aria-label="닫기">✕</button>
     <div class="dw-body ${inPause ? 'p' : ''}"><div class="dw-c">${c1}</div><div class="dw-c">${c2}</div><div class="dw-c">${whyCol()}</div></div>
     ${row ? `<div class="dw-row">${row}</div>` : ''}
-    ${act ? `<button class="go ${act.length > 6 ? 'wide' : ''}" id="dw-go" style="${row ? 'bottom:56px' : ''}">${act}</button>` : ''}
-    <div class="dw-msg" style="${row ? 'bottom:60px' : ''}">${esc(d.msg)}</div>`;
+    ${act ? `<button class="go ${act.length > 6 ? 'wide' : ''} ${row ? 'up' : ''}" id="dw-go">${act}</button>` : ''}`;
   bindDrawer($(d.host));
 }
 function bindDrawer(H) {
   const d = drawer, redraw = () => drawDrawer();
-  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.msg = ''; d.reason = 0; redraw(); });
+  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.err = null; d.reason = 0; redraw(); });
   H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.reason = 0; redraw(); });
-  H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.msg = ''; redraw(); });
+  H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.err = null; redraw(); });
   H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { d.reason = (d.reason + +b.dataset.why + 5) % 5; redraw(); });
   const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; };
   H.querySelector('.dw-x').onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
   H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? Math.floor(G.s.cash / 10000) * 10000 : d.qty + +a; redraw(); });
-  const amt = H.querySelector('#dw-amt'); if (amt) amt.onchange = () => { d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); redraw(); };
+  const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
-  const qty = H.querySelector('#dw-qty'); if (qty) qty.onchange = () => { d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); redraw(); };
+  const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
     const k = +b.dataset.cancel, w = whyNow();
     if (d.asset === '예금') G.depositCancel(k, w); else if (d.asset === '적금') G.savingsCancel(k, w); else G.bondSell(k, w);
     finishTrade();
   });
-  const go = H.querySelector('#dw-go'); if (go) go.onclick = doTrade;
+  const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
 }
 function whyNow() { return { reason: REASON_SETS[reasonSet(drawer.asset, drawer.tab)][drawer.reason], memo: drawer.memo.trim() }; }
 function doTrade() {
   const d = drawer, g = G, buy = d.tab === 0, w = whyNow(), q = d.qty;
-  if (!q) { d.msg = '얼마나 할지 정해 주세요.'; drawDrawer(); return; }
+  if (!q) { d.err = { f: 'qty', m: '숫자를 입력해 주세요.' }; drawDrawer(); return; }
+  if ((d.asset === '주식' || d.asset === '빚투') && !d.prod) { d.err = { f: 'prod', m: '종목을 골라 주세요.' }; drawDrawer(); return; }
   let err;
   switch (d.asset) {
     case '예금': err = g.deposit(q, w); break;
@@ -367,7 +393,7 @@ function doTrade() {
     case '빚투': err = buy ? g.marginBuy(d.prod, q, w) : g.marginSell(d.prod, q, w); break;
     case '지수 투자': err = d.prod === 'fund' ? (buy ? g.fundBuy(q, w) : g.fundSell(q, w)) : (buy ? g.etfBuy(d.prod, q, w) : g.etfSell(d.prod, q, w)); break;
   }
-  if (err) { d.msg = err; drawDrawer(); return; }
+  if (err) { d.err = { f: /금은 그달|상장 전|아직 없는/.test(err) ? 'prod' : 'qty', m: err }; drawDrawer(); return; }
   if (buy && d.wkey) G.firstWarn[d.wkey] = 1;
   finishTrade();
 }
@@ -411,10 +437,10 @@ function drawPause() {
         <div class="pm-graph">${miniGraph(H)}</div>
         <div class="pm-news"><span class="l">오늘의 뉴스</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
-      <div class="pm-r2">
+      <div class="pm-r2 ${principle ? '' : 'np'}">
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
         <div class="pm-box"><span class="l">현금</span><span class="v">${won(S.cash)}</span></div>
-        <div class="pm-box y"><span class="l">내 원칙</span><span class="v">${principle ? '"' + esc(principleLine(2).slice(2)) + '"' : '아직 없어요. 이번 판이 끝나면 세워요'}</span></div>
+        ${principle ? `<div class="pm-box y"><span class="l">내 원칙</span><span class="v">"${esc(principleLine(2).slice(2))}"</span></div>` : ''}
         <div class="pm-box f"><span class="l">주변의 이야기</span>${feed.map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') || '<span class="s">조용해요</span>'}</div>
       </div>
       ${forcedHere ? '<div class="dw-info" style="color:var(--red);font-size:14px">⚠ 빚투 주식이 담보 부족으로 강제로 팔렸어요.</div>' : ''}
@@ -424,7 +450,7 @@ function drawPause() {
         <button data-pa="all" class="${c.decision === 'all' ? 'on' : ''}" ${risky ? '' : 'disabled'} title="주식·빚투·지수 투자를 모두 팔아요">전부 팔기</button>
         <button data-pa="buy" class="${c.decision === 'buy' ? 'on' : ''}">더 사기</button>
       </div>
-      <div id="pextra"></div>
+      <div id="pextra"><div class="pm-empty">위에서 하나를 고르면 여기에서 이유를 적고 확정해요</div></div>
     </div>`;
   $$('#pause-box [data-pa]').forEach(b => b.onclick = () => pauseAct(b.dataset.pa));
   if (c.decision === 'hold' || c.decision === 'all') drawConfirm();
@@ -446,18 +472,33 @@ function pauseAct(a) {
     openDrawer('주식', a === 'some' ? 1 : 0, '#pdrawer', ok => { if (ok) closePause(); else { c.decision = null; drawPause(); } }, a === 'some' ? '주식 일부 팔기' : '주식 더 사기');
   }
 }
+function riskyList() {
+  const g = G, s = g.s, out = [];
+  g.stockNames.forEach(n => { if (s.stocks[n].n) out.push(`${n} ${fmt(s.stocks[n].n)}주 ${won(s.stocks[n].n * g.px(n))}`); });
+  g.stockNames.forEach(n => { if (s.margin[n].n) out.push(`빚투 ${n} ${fmt(s.margin[n].n)}주 (빌린 돈 ${won(s.margin[n].loan)})`); });
+  if (s.fund.units > 0) out.push(`인덱스 펀드 ${won(s.fund.units * g.fundPx)}`);
+  if (s.etf.n) out.push(`지수 ETF ${fmt(s.etf.n)}주 ${won(s.etf.n * g.etfPx)}`);
+  if (s.lev.n) out.push(`레버리지 ETF ${fmt(s.lev.n)}주 ${won(s.lev.n * g.levPx)}`);
+  return out;
+}
 function drawConfirm() {
-  const c = pauseCtx, R = REASON_SETS[c.decision === 'hold' ? 'hold' : 'sellAll'];
+  const c = pauseCtx, hold = c.decision === 'hold', R = REASON_SETS[hold ? 'hold' : 'sellAll'];
+  const list = riskyList();
+  const what = hold
+    ? `<div class="cf-t" style="margin-top:22px">아무것도 팔거나 사지 않고 그대로 가요.</div>`
+    : `<div class="cf-t" style="margin-top:22px">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
+       <div class="dw-lab" style="margin-top:6px">팔 것</div><div class="dw-info">${list.join(' · ')}</div>
+       <div class="dw-info mut">빚투는 판 돈으로 빌린 돈부터 갚고, 주식은 거래세 0.3%가 빠져요.</div>`;
   $('#pextra').innerHTML = `<div class="drawer">
-    <div class="dw-top"><b>${c.decision === 'hold' ? '그대로 두기' : '전부 팔기'}</b></div>
-    <div class="dw-body p"><div class="dw-c"><div class="dw-info" style="margin-top:4px">${c.decision === 'hold' ? '아무것도 팔거나 사지 않고 그대로 가요.' : '가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.'}</div></div><div class="dw-c"></div>
+    <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
+    <div class="dw-body cf"><div class="dw-c">${what}</div>
     <div class="dw-c"><div class="dw-lab">왜?</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r">${R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
-    <button class="go wide" id="p-ok">${c.decision === 'hold' ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
+    <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
   $$('#pextra [data-w]').forEach(b => b.onclick = () => { c.reason = (c.reason + +b.dataset.w + 5) % 5; drawConfirm(); });
   $('#p-memo').oninput = e => { c.memo = e.target.value; };
   $('#p-ok').onclick = () => {
     const w = { reason: R[c.reason], memo: c.memo.trim() };
-    if (c.decision === 'hold') G.holdDecision(w); else sellAll(w);
+    if (hold) G.holdDecision(w); else sellAll(w);
     closePause();
   };
 }
@@ -506,7 +547,7 @@ function openPlan() {
           <div class="pm-box y"><span class="l">남는 돈 (매달)</span><span class="v" style="font-size:19px">${won(sur)}</span></div>
         </div>
         <div class="drawer plan-d">
-          <div class="dw-top"><b>매달 자동이체</b><span class="dw-info" style="font-weight:700">올해 12달 동안 월급이 들어오면 저절로 옮겨요</span></div>
+          <div class="dw-top"><b>매달 자동이체</b><span class="dw-info" style="font-weight:700">${g.step.mi === 0 ? '이번 달은 지금 가진 돈에서, 다음 달부터는 월급이 들어오면 저절로 옮겨요' : '올해 12달 동안 월급이 들어오면 저절로 옮겨요'}</span></div>
           <div class="dw-body plan-b">
             <div class="dw-c"><div class="dw-lab">적금</div>${step('sav')}<div class="dw-big">매달 ${won(planDraft.sav)}</div>
               <div class="dw-info">지금 1년 적금 하나를 만들어서 12달 동안 매달 이만큼 넣어요. 연 ${g.month.sav}%</div></div>
@@ -514,13 +555,17 @@ function openPlan() {
               <div class="dw-info">매달 월급이 들어온 날 그 가격으로 코스피200 인덱스 펀드를 사요</div></div>
             <div class="dw-c"><div class="dw-lab">현금으로 남기기</div><div class="pbox" style="width:130px;justify-content:center">${cashPct}%</div><div class="dw-big">매달 ${won(cash)}</div></div>
           </div>
-          <button class="go wide" id="plan-ok">이대로 1년 ▶</button>
         </div>
+        <div class="plan-foot"><button class="go-dark" id="plan-ok">이대로 1년 ▶</button></div>
       </div>`;
     const set = (k, v) => { const o = k === 'sav' ? 'fund' : 'sav'; planDraft[k] = Math.min(Math.max(0, Math.round(v / 10000) * 10000), cap - planDraft[o]); draw(); };
     $$('#small-box [data-pk]').forEach(b => b.onclick = () => set(b.dataset.pk, planDraft[b.dataset.pk] + +b.dataset.d));
     $$('#small-box [data-pi]').forEach(i => i.onchange = () => set(i.dataset.pi, (+i.value.replace(/[^0-9]/g, '') || 0) * 10000));
-    $('#plan-ok').onclick = () => { g.applyPlan(planDraft); closeSmall(); };
+    $('#plan-ok').onmousedown = e => {
+      e.preventDefault();
+      $$('#small-box [data-pi]').forEach(i => { const k = i.dataset.pi, o = k === 'sav' ? 'fund' : 'sav'; planDraft[k] = Math.min(Math.max(0, (+i.value.replace(/[^0-9]/g, '') || 0) * 10000), cap - planDraft[o]); });
+      g.applyPlan(planDraft); closeSmall();
+    };
   };
   $('#ov-small').hidden = false; draw();
 }
@@ -572,17 +617,26 @@ function drawGuide() {
   const box = $('#coach-box'); Object.assign(box.style, { left: bx + 'px', top: by + 'px' });
   const ar = $('#coach-arrow'); ar.className = 'coach-arrow ' + (below ? 'up' : 'down');
   Object.assign(ar.style, { left: bx + 30 + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
+  const last = guideK === GUIDE.length - 1;
+  const btns = last && guideOnly
+    ? `<button class="cb-main" id="cg-main">메인으로</button><button class="cb-next" id="cg-next">지금 시작 ▶</button>`
+    : `<button class="cb-skip" id="cg-skip">건너뛰기</button><button class="cb-next" id="cg-next">${last ? '시작 ▶' : '다음 ▶'}</button>`;
   box.innerHTML = `<div class="cb-h"><b>${t}</b><span>${guideK + 1} / ${GUIDE.length}</span></div><div class="cb-t">${body}</div>
-    <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}<button class="cb-skip" id="cg-skip">건너뛰기</button><button class="cb-next" id="cg-next">${guideK === GUIDE.length - 1 ? '시작 ▶' : '다음 ▶'}</button></div>`;
+    <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}${btns}</div>`;
   if (!below) ar.style.top = by + box.offsetHeight + 'px';
-  $('#cg-skip').onclick = endGuide;
-  $('#cg-next').onclick = () => { if (guideK === GUIDE.length - 1) endGuide(); else { guideK++; drawGuide(); } };
+  const sk = $('#cg-skip'); if (sk) sk.onclick = () => { if (guideOnly) { guideK = GUIDE.length - 1; drawGuide(); } else endGuide(); };
+  const mn = $('#cg-main'); if (mn) mn.onclick = () => { $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-title'); };
+  $('#cg-next').onclick = () => {
+    if (!last) { guideK++; drawGuide(); return; }
+    if (guideOnly) { $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-option'); }   // 지금 시작 → 시나리오·모드 고르기
+    else endGuide();
+  };
 }
 function endGuide() { $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
 
 /* ---------- 끝 ---------- */
 function finish() {
-  running = false; clearTimeout(timer);
+  running = false; clearInterval(timer); $('#g-timeline').classList.remove('stopped');
   store.set('played', 1);
   const R = analyze(G); window.__lastResult = R;
   renderResult(R); show('scr-result'); $('#scr-result').scrollTop = 0;

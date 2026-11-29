@@ -132,7 +132,7 @@ class Game {
   get etfPx() { return this.step.px.kodex200; }
   get levPx() { return this.step.px.lev; }
   get goldPx() { return this.month.gold_g; }
-  get goldOpen() { return this.step.last; }       // 금은 매달 한 번(그달 마지막 단계), 월평균 가격 🔧
+  get goldOpen() { return true; }       // 금값은 월평균 하나뿐 → 주 단위 달에도 아무 주에나 그달 가격으로 거래 🔧
   bondYield(t) { return this.month.bond[t]; }
   marginRate() { return this.month.loan + 3; }    // 가계대출 + 3%p 🔧
 
@@ -205,10 +205,7 @@ class Game {
       this._savingsPay();
       this._coupons();
       if (st.mi % 12 !== 0) this._planFund();
-    } else if (st.mi === 0 && st.first) {
-      // 첫 달: 월급 첫 지급
-      s.cash += m.salary - m.living; this.invested += m.salary - m.living; this.flows[0].amt += m.salary - m.living;
-    }
+    }   // 첫 달은 처음 100만원만. 월급·생활비는 2개월째부터
     this._marginCheck();
     const tot = this.total();
     this.history.push({ i: this.i, mi: st.mi, w: st.w, nw: st.nw, date: st.date, total: tot, invested: this.invested, pause: !!st.pause });
