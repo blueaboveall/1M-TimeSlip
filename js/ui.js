@@ -103,7 +103,6 @@ function step(first) {
   const h = G.history[G.history.length - 1];
   const hn = news.find(e => e.type === 'news'); h.news = hn ? hn.text : null;
   render();
-  G.notices.forEach(t => toast(t));
   const st = G.step;
   if (G.pendingMaturity.length) queue.push(openMature);
   if (st.first && st.mi % 12 === 0) queue.push(st.mi ? openYearEnd : openPlan);   // 2년차부터: 작년 결산 → 올해 돈 계획
@@ -111,6 +110,7 @@ function step(first) {
     const dn = st.pause.kind === 'drop' && news.find(e => e.drop);
     h.news = dn ? dn.text : pauseHeadline(st.pause); queue.push(() => openPause(st.pause));
   }
+  G.notices.forEach(t => toast(t));   // 창(결산·계획·멈춤)이 있으면 다 닫은 뒤에 뜸
   if (!first) nextInQueue();
 }
 function pauseHeadline(p) {
@@ -278,7 +278,7 @@ function closeDrawer() {
 function errTag(f) { return drawer.err && drawer.err.f === f ? `<span class="err">${esc(drawer.err.m)}</span>` : ''; }
 function moneyCol(label) {
   return `<div class="dw-lab">${label}${errTag('qty')}</div><input class="amt" id="dw-amt" inputmode="numeric" value="${drawer.qty ? '₩' + fmt(drawer.qty) : ''}" placeholder="₩0">
-  <div class="adds"><button data-add="10000">+1만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button><button data-add="all">현금 전부</button></div>`;
+  <div class="adds"><button data-add="10000">+1만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button><button data-add="all">${drawer.tab ? '보유량 전부' : '현금 전부'}</button></div>`;
 }
 function qtyCol(label, unit) {
   return `<div class="dw-lab">${label}${errTag('qty')}</div><div class="stepper"><button class="b" data-q="-1">−</button><input id="dw-qty" inputmode="numeric" value="${drawer.qty}"><button class="b" data-q="1">+</button><span class="u">${unit}</span><button class="max" data-q="max">최대</button></div>`;
@@ -367,7 +367,7 @@ function drawDrawer() {
   d.wkey = wkey;
   if (warn && buy && !G.firstWarn[wkey]) row += `<span class="warn">⚠ ${warn}</span>`;
   let topWarn = '';
-  if (d.host !== '#drawer') { topWarn = /class="warn"/.test(row) ? row.slice(row.indexOf('<span class="warn">')) : ''; row = ''; }   // 멈춤 창 안: 아래 줄 없이 ⚠만 맨 위 줄 오른쪽에
+  if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이
   const tabs = TABS[A].map((t, k) => `<button data-tab="${k}" class="${k === d.tab ? 'on' : ''}">${t}</button>`).join('');
   const inPause = d.host !== '#drawer';
   $(d.host).innerHTML = `
@@ -386,7 +386,7 @@ function bindDrawer(H) {
   H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { d.reason = (d.reason + +b.dataset.why + 5) % 5; redraw(); });
   const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; };
   H.querySelector('.dw-x').onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
-  H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? Math.floor(G.s.cash / 10000) * 10000 : d.qty + +a; redraw(); });
+  H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? (d.tab ? Math.ceil(G.s.fund.units * G.fundPx) : Math.floor(G.s.cash / 10000) * 10000) : d.qty + +a; redraw(); });   // 팔 때는 가진 펀드 전부
   const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
@@ -597,6 +597,31 @@ function yearSummary(y) {           // y년차(1부터) 1~12월 결산: 12월 �
   const cpiA = y > 1 ? G.months[(y - 1) * 12 - 1].cpi : G.months[0].cpi, infl = G.months[y * 12 - 1].cpi / cpiA - 1;
   return { end: end.total, contrib, gain, rate, infl };
 }
+// 결산: 1월·6월·12월 말에 내 돈이 어디에 있었는지 + 올해 자산별 손익
+const YE_ORDER = ['예금', '적금', '채권', '금', '주식', '지수 투자', '빚투·레버리지', '현금'];
+function yearAssetGain(y) {
+  const e = (y - 1) * 12 + 11, b = (y - 1) * 12 - 1;
+  const Ve = G.valMonthly[e], Fe = G.flowMonthly[e], Vb = b >= 0 ? G.valMonthly[b] : {}, Fb = b >= 0 ? G.flowMonthly[b] : {};
+  const out = {};
+  YE_ORDER.slice(0, 7).forEach(a => {
+    let held = false;
+    for (let k = Math.max(b, 0); k <= e; k++) if (Math.abs(G.valMonthly[k][a]) >= 1) held = true;
+    const g = (Ve[a] || 0) - (Vb[a] || 0) + (Fe[a] || 0) - (Fb[a] || 0);
+    if (held || Math.abs(g) >= 1) out[a] = g;
+  });
+  return out;
+}
+function yearMixHTML(y) {
+  const rows = [0, 5, 11].map(k => {
+    const mx = G.mixMonthly[(y - 1) * 12 + k], tot = YE_ORDER.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;
+    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span style="flex:${p};background:${MIX_COLOR[n]}" title="${n} ${Math.round(p)}%">${p >= 9 ? `${n === '빚투·레버리지' ? '빚투' : n} ${Math.round(p)}%` : ''}</span>`; }).join('');
+    return `<div class="ye-bar"><b>${k + 1}월</b><div class="ye-bars">${segs}</div></div>`;
+  }).join('');
+  const g = yearAssetGain(y), keys = YE_ORDER.filter(n => n in g);
+  const gains = keys.map(n => `<span class="ye-g"><i style="background:${MIX_COLOR[n]}"></i>${n === '빚투·레버리지' ? '빚투' : n} <em class="${g[n] >= 0 ? 'up' : 'down'}">${g[n] >= 0 ? '+' : '−'}${won(Math.abs(g[n]))}</em></span>`).join('');
+  return `<div class="ye-mix"><div class="ye-mh"><b>올해 내 돈은 어디에 있었나</b><span>넣은 비율이 어떻게 바뀌었는지, 어디서 벌고 잃었는지 보여줘요</span></div>${rows}
+    <div class="ye-gains"><b>올해 자산별 손익</b>${gains || '<span class="dw-info">현금으로만 가지고 있었어요</span>'}</div></div>`;
+}
 function yearNews(y) {             // 그해 1~12월 실제 뉴스 (근거표), 최대 6개
   const a = G.months[(y - 1) * 12].ym, b = G.months[y * 12 - 1].ym;
   const all = G.events.filter(e => e.type === 'news' && e.date.slice(0, 7) >= a && e.date.slice(0, 7) <= b);
@@ -617,16 +642,19 @@ function openYearEnd() {
         <div class="pm-box"><span class="l">올해 물가</span><span class="v">${pctTxt(r.infl)}</span></div>
         <div class="pm-box y"><span class="l">물가와 비교</span><span class="v">${win ? '물가를 이겼어요' : '물가에 졌어요'}</span></div>
       </div>
-      <div class="dw-info ye-note">투자 손익은 월급으로 새로 넣은 돈을 빼고 계산했어요. 물가는 1년 동안 소비자물가가 오른 비율이에요.</div>
-      <div class="ye-news"><b>올해 있었던 일</b>${yearNews(y) || '<span class="dw-info">큰 뉴스가 없었던 해예요</span>'}</div>
+      ${yearMixHTML(y)}
       <div class="plan-foot"><button class="back-l fwd" id="ye-next">올해 돈 계획 ▶</button></div>
     </div>`;
   $('#ov-small').hidden = false;
   $('#ye-next').onclick = () => openPlan();
 }
 function toast(t) { toastQ.push(t); if (toastQ.length > 3) toastQ.splice(0, toastQ.length - 3); if (!toastBusy) nextToast(); }
+function modalOpen() { return !$('#ov-small').hidden || !$('#ov-pause').hidden || !$('#coach').hidden || queue.length > 0; }
 function nextToast() {
-  const el = $('#toast'), t = toastQ.shift();
+  const el = $('#toast');
+  // 결산·계획·멈춤 같은 창이 떠 있으면 알림은 기다렸다가 창을 다 닫은 뒤에 보여줌
+  if (toastQ.length && modalOpen()) { el.hidden = true; toastBusy = true; setTimeout(nextToast, 300); return; }
+  const t = toastQ.shift();
   if (!t) { el.hidden = true; toastBusy = false; return; }
   toastBusy = true; el.textContent = t; el.hidden = false; setTimeout(nextToast, 3200);
 }

@@ -114,21 +114,33 @@ function simGraph(sims, w = 660, h = 222) {
   return `<svg viewBox="0 0 ${w} ${h}">${s}</svg>`;
 }
 
+// 이모지는 글꼴마다 그림이 글자칸 안에서 치우쳐 있음 → 캔버스에 그려 실제 그림의 가운데를 상자 가운데에 맞춤
+function centerEmoji(box, ch) {
+  if (!box) return;
+  const S = 50, dpr = window.devicePixelRatio || 1, n = Math.round(S * dpr), c = document.createElement('canvas');
+  c.width = n; c.height = n; c.style.width = c.style.height = S + 'px';
+  const x = c.getContext('2d'), fs = Math.round(n * 0.62);
+  x.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(ch, n / 2, n / 2);
+  const d = x.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) if (d[(yy * n + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) return;   // 그리지 못하면 원래 글자 그대로
+  x.clearRect(0, 0, n, n); x.fillText(ch, n / 2 + (n / 2 - (x0 + x1) / 2), n / 2 + (n / 2 - (y0 + y1) / 2));
+  box.innerHTML = ''; box.appendChild(c);
+}
 function renderResult(R) {
   const g = R.g, T = R.type, M = R.moment;
   $('#result').innerHTML = `
     <div class="bar"><h1>당신의 10년은 ${R.startY}~${R.endY}년이었어요</h1><span class="chip">${SC_NAME[g.sc]}</span></div>
     <div class="r-top">
       <div class="card r-me">
-        <div class="r-char">${T[0]}</div>
-        <div class="r-type">${T[1]}</div>
+        <div class="r-head"><div class="r-char"><span>${T[0]}</span></div><div class="r-type">${T[1]}</div></div>
         <div class="r-badge">주력 자산 · ${R.badge}</div>
         <div class="r-desc">${T[2]}</div>
         <div class="r-nums"><div><div class="l">물가 반영 최종 자산</div><div class="v">${won(R.realFinal)}</div></div>
-          <div><div class="l">물가를 이겼나</div><div class="v" style="color:${R.win ? 'var(--up)' : 'var(--down)'}">${R.win ? '이겼다' : '졌다'}</div></div>
-          <div class="r-sub">최종 자산 ${won(R.final)} · 넣은 돈 ${won(R.g.invested)} (물가 반영 ${won(R.realIn)}) · 1년차 1월 돈 가치로 계산</div></div>
+          <div><div class="l">물가를 이겼나</div><div class="v" style="color:${R.win ? 'var(--up)' : 'var(--down)'}">${R.win ? '이겼다' : '졌다'}</div></div></div>
       </div>
-      <div class="card r-graph"><h3>같은 10년, 다른 선택</h3><div class="r-gbox">${simGraph(R.sims)}</div></div>
+      <div class="card r-graph"><h3>같은 10년, 다른 선택</h3><div class="r-gbox">${simGraph(R.sims, 672, 152)}</div></div>
     </div>
     <div class="card r-diary"><h3>10년 일기장</h3>
       <div class="diary">${R.diary.map(d => {
@@ -137,6 +149,7 @@ function renderResult(R) {
         return `<div class="dcard"><div class="y">${d.y + 1}년차 · ${d.year}</div><div class="e">${esc(d.ev)}</div><div class="me">나: ${esc(d.me)}</div><div class="end">연말 ${won(d.end)}</div></div>`;
       }).join('')}</div></div>
     <div class="r-acts"><button id="r-save">보고서 저장</button><button class="dark" id="r-again">한 판 더 ▶</button><button id="r-quit">종료</button></div>`;
+  centerEmoji($('#result .r-char'), T[0]);
   $('#r-save').onclick = () => savePNG(R);
   $('#r-again').onclick = () => openPrinciple(R);
   $('#r-quit').onclick = () => show('scr-title');
@@ -144,33 +157,48 @@ function renderResult(R) {
 
 /* ---- 보고서 이미지 (PNG) ---- */
 function savePNG(R) {
-  const W = 1080, H = 1840, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const W = 1080, H = R.moment ? 1340 : 1180, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px 'Noto Sans KR', sans-serif`;
   x.fillStyle = '#dfe8f3'; x.fillRect(0, 0, W, H);
   const box = (bx, by, bw, bh, fill = '#fff') => { x.fillStyle = '#1f2328'; x.fillRect(bx + 6, by + 6, bw, bh); x.fillStyle = fill; x.fillRect(bx, by, bw, bh); x.lineWidth = 4; x.strokeStyle = '#1f2328'; x.strokeRect(bx, by, bw, bh); };
   const txt = (t, tx, ty, f, col = '#1f2328', al = 'left') => { x.font = f; x.fillStyle = col; x.textAlign = al; x.fillText(t, tx, ty); };
   const wrap = (t, tx, ty, maxW, lh, f) => { x.font = f; x.fillStyle = '#1f2328'; x.textAlign = 'left'; let line = ''; for (const ch of t) { if (x.measureText(line + ch).width > maxW) { x.fillText(line, tx, ty); ty += lh; line = ch; } else line += ch; } x.fillText(line, tx, ty); return ty; };
+  // 제목 + 그 아래(상자 밖) 몇 년이었는지
   txt('100만원 타임슬립 · 나의 10년 보고서', 60, 80, F(900, 34));
-  box(60, 110, 960, 250);
-  txt(`당신의 10년은 ${R.startY}~${R.endY}년이었어요 · ${SC_NAME[R.g.sc]}`, 90, 160, F(700, 22), '#4b535d');
+  txt(`당신의 10년은 ${R.startY}~${R.endY}년이었어요 · ${SC_NAME[R.g.sc]}`, 60, 124, F(700, 22));
+  // 유형
+  box(60, 154, 960, 200);
   txt(`${R.type[0]} ${R.type[1]}`, 90, 225, F(900, 50));
-  txt(`주력 자산 · ${R.badge}`, 90, 275, F(700, 24));
-  txt(R.type[2], 90, 320, F(400, 22));
-  box(60, 390, 960, 170);
+  txt(`주력 자산 · ${R.badge}`, 90, 278, F(700, 24));
+  txt(R.type[2], 90, 322, F(400, 22));
+  // 숫자: 이름과 값을 한 줄에
+  box(60, 384, 960, 150);
   const nums = [['최종 자산', won(R.final)], ['물가 반영 최종 자산', won(R.realFinal)], ['넣은 돈 (물가 반영)', won(R.realIn)], ['물가를 이겼나', R.win ? '이겼다' : '졌다']];
-  nums.forEach(([l, v], k) => { const bx = 90 + (k % 2) * 470, by = 430 + Math.floor(k / 2) * 70; txt(l, bx, by, F(700, 18), '#4b535d'); txt(v, bx + 420, by + 30, F(900, 30), k === 3 ? (R.win ? '#b71c1c' : '#1565c0') : '#1f2328', 'right'); });
-  let y = 590;
+  x.textBaseline = 'middle';   // 이름과 값을 같은 줄 가운데에 맞춤
+  nums.forEach(([l, v], k) => { const bx = 90 + (k % 2) * 470, by = 430 + Math.floor(k / 2) * 60; txt(l, bx, by, F(700, 19), '#4b535d'); txt(v, bx + 420, by, F(900, 28), k === 3 ? (R.win ? '#b71c1c' : '#1565c0') : '#1f2328', 'right'); });
+  x.textBaseline = 'alphabetic';
+  let y = 564;
   if (R.moment) { box(60, y, 960, 130, '#fff6cc'); txt(`★ 결정적 순간 · ${R.moment.icon} ${R.moment.name}`, 90, y + 45, F(900, 26)); wrap(R.moment.text + (R.moment.memo ? ` · "${R.moment.memo}"` : ''), 90, y + 90, 900, 30, F(400, 21)); y += 160; }
-  box(60, y, 960, H - y - 60);
-  txt('10년 일기장', 90, y + 45, F(900, 26)); y += 85;
-  R.diary.forEach(d => {
-    const key = R.moment && R.moment.year === d.y;
-    txt(`${d.y + 1}년차 · ${d.year}${key ? '  ★' : ''}`, 90, y, F(900, 19), key ? '#e53935' : '#1f2328');
-    txt(won(d.end), 990, y, F(900, 19), '#1f2328', 'right');
-    wrap(d.ev, 90, y + 28, 880, 26, F(700, 17));
-    wrap('나: ' + (key ? `${R.moment.icon} ${R.moment.name}` : d.me), 90, y + 54, 880, 26, F(400, 17));
-    y += 88;
+  // 같은 10년, 다른 선택 (물가 반영)
+  const gh = H - y - 60; box(60, y, 960, gh);
+  txt('같은 10년, 다른 선택', 90, y + 50, F(900, 26));
+  txt('같은 돈을 매달 넣었을 때 · 1년차 1월 돈 가치로 계산', 90, y + 84, F(400, 18), '#4b535d');
+  const col = { 나: '#1f2328', '예금만': '#1565c0', '지수 투자만': '#c58a00', '현금만': '#8a94a0' }, keys = Object.keys(R.sims);
+  const mx = Math.max(...keys.flatMap(k => R.sims[k])) * 1.08;
+  const X0 = 150, X1 = 800, Y0 = y + 120, Y1 = y + gh - 70;
+  const X = i => X0 + (X1 - X0) * i / 119, Y = v => Y1 - (Y1 - Y0) * v / mx;
+  x.lineWidth = 1; x.strokeStyle = '#c9d1db';
+  [0.33, 0.66, 1].forEach(f => { const v = mx / 1.08 * f; x.beginPath(); x.moveTo(X0, Y(v)); x.lineTo(X1, Y(v)); x.stroke(); txt(`${Math.round(v / 10000).toLocaleString('ko-KR')}만`, X0 - 10, Y(v) + 6, F(400, 16), '#4b535d', 'right'); });
+  keys.forEach(k => {
+    x.beginPath(); R.sims[k].forEach((v, i) => i ? x.lineTo(X(i), Y(v)) : x.moveTo(X(i), Y(v)));
+    x.strokeStyle = col[k]; x.lineWidth = k === '나' ? 6 : 3.5; x.setLineDash(k === '현금만' ? [10, 7] : []); x.stroke();
   });
+  x.setLineDash([]);
+  const ends = keys.map(k => [k, Y(R.sims[k][119])]).sort((a, b) => a[1] - b[1]);
+  for (let i = 1; i < ends.length; i++) if (ends[i][1] - ends[i - 1][1] < 26) ends[i][1] = ends[i - 1][1] + 26;
+  ends.forEach(([k, ey]) => txt(`${k} ${Math.round(R.sims[k][119] / 10000).toLocaleString('ko-KR')}만`, X1 + 14, ey + 7, F(k === '나' ? 900 : 700, 20), col[k]));
+  x.lineWidth = 3; x.strokeStyle = '#1f2328'; x.beginPath(); x.moveTo(X0, Y1); x.lineTo(X1, Y1); x.stroke();
+  [0, 3, 6, 9].forEach(t => txt(`${t + 1}년차`, X(t * 12), Y1 + 30, F(700, 17)));
   c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '100만원_타임슬립_보고서.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 }
 

@@ -93,13 +93,17 @@ class Game {
     });
     this.i = -1;
     this.s = {
-      cash: START_CASH, debt: 0,
+      debt: 0,
       deposits: [], savings: [], bonds: [],
       gold: { g: 0, cost: 0 },
       stocks: {}, margin: {},
       fund: { units: 0, cost: 0 }, etf: { n: 0, cost: 0 }, lev: { n: 0, cost: 0 },
     };
     this.stockNames.forEach(n => { this.s.stocks[n] = { n: 0, cost: 0 }; this.s.margin[n] = { n: 0, cost: 0, loan: 0 }; });
+    // 자산별 손익 계산용: 현금이 어느 자산 때문에 들고 났는지 누적 (결산 화면)
+    this.cumFlow = {}; this._tag = null; this.valMonthly = []; this.flowMonthly = [];
+    let cash = START_CASH;
+    Object.defineProperty(this.s, 'cash', { enumerable: true, get: () => cash, set: v => { const d = v - cash; if (d) { const t = this._tag || '?'; this.cumFlow[t] = (this.cumFlow[t] || 0) + d; } cash = v; } });
     this.invested = START_CASH;          // 넣은 돈 (시작 100만원 + 매달 월급 − 생활비)
     this.flows = [{ mi: 0, amt: START_CASH }];
     this.history = [];                   // 단계별 총자산
@@ -147,7 +151,7 @@ class Game {
   values() {
     const s = this.s, v = {};
     v.cash = s.cash;
-    v.dep = s.deposits.reduce((a, d) => a + d.amt, 0);
+    v.dep = s.deposits.reduce((a, d) => a + d.amt, 0) + this.pendingMaturity.reduce((a, p) => a + p.amt + p.interest, 0);   // 만기됐지만 아직 받기 전인 예금 포함
     v.sav = s.savings.reduce((a, d) => a + d.paid.length * d.monthly, 0);
     v.bond = s.bonds.reduce((a, b) => a + this.bondValue(b), 0);
     v.gold = s.gold.g * this.goldPx;
@@ -175,6 +179,11 @@ class Game {
     add(s.lev.n * (this.levPx || 0), 6);
     return w ? sum / w : 0;
   }
+  assetVals() {        // 결산의 자산별 손익용 (빚은 빚투에 포함)
+    const v = this.values();
+    return { 예금: v.dep, 적금: v.sav, 채권: v.bond, 금: v.gold, 주식: v.stock, '지수 투자': v.fund + v.etf, '빚투·레버리지': v.margin + v.lev + v.debt };
+  }
+  _with(tag, fn) { const p = this._tag; this._tag = tag; try { return fn(); } finally { this._tag = p; } }
   mix() {
     const v = this.values();
     const g = { 현금: v.cash, 예금: v.dep, 적금: v.sav, 채권: v.bond, 금: v.gold, '지수 투자': v.fund + v.etf, 주식: v.stock, '빚투·레버리지': Math.max(v.margin, 0) + v.lev };
@@ -189,17 +198,17 @@ class Game {
     this.notices = [];
     if (st.first && st.mi > 0) {
       // 월급 → 현금, 생활비 빠짐
-      s.cash += m.salary - m.living;
+      this._with('월급', () => { s.cash += m.salary - m.living; });
       this.invested += m.salary - m.living;
       this.flows.push({ mi: st.mi, amt: m.salary - m.living });
       // 남은 빚(반대매매 뒤) 월급으로 갚기
-      if (s.debt > 0) { const pay = Math.min(s.debt, Math.max(s.cash, 0)); s.debt -= pay; s.cash -= pay; if (pay) this.notices.push(`남은 빚 ₩${fmt(pay)}을 월급에서 갚았어요.`); }
+      if (s.debt > 0) { const pay = Math.min(s.debt, Math.max(s.cash, 0)); s.debt -= pay; this._with('빚투·레버리지', () => { s.cash -= pay; }); if (pay) this.notices.push(`남은 빚 ₩${fmt(pay)}을 월급에서 갚았어요.`); }
       // 빚투 이자 (월 단위)
       this.stockNames.forEach(n => {
         const mg = s.margin[n]; if (!mg.loan) return;
         const it = mg.loan * this.marginRate() / 100 / 12;
         const pay = Math.min(it, Math.max(s.cash, 0));
-        s.cash -= pay; mg.loan += it - pay;            // 현금이 모자라면 빌린 돈에 더해짐 🔧
+        this._with('빚투·레버리지', () => { s.cash -= pay; }); mg.loan += it - pay;            // 현금이 모자라면 빌린 돈에 더해짐 🔧
       });
       this._maturities();
       this._savingsPay();
@@ -209,7 +218,7 @@ class Game {
     this._marginCheck();
     const tot = this.total();
     this.history.push({ i: this.i, mi: st.mi, w: st.w, nw: st.nw, date: st.date, total: tot, invested: this.invested, pause: !!st.pause });
-    if (st.last) { this.riskMonthly.push(this.riskScore()); this.mixMonthly.push(this.mix()); }
+    if (st.last) { this.riskMonthly.push(this.riskScore()); this.mixMonthly.push(this.mix()); this.valMonthly.push(this.assetVals()); this.flowMonthly.push({ ...this.cumFlow }); }
     return true;
   }
   _maturities() {
@@ -228,7 +237,7 @@ class Game {
         const pr = sv.paid.length * sv.monthly;
         const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * (12 - k) / 12, 0);
         const interest = gross * (1 - tax);
-        s.cash += pr + interest;
+        this._with('적금', () => { s.cash += pr + interest; });
         this.notices.push(`적금 만기! 원금 ₩${fmt(pr)} + 이자 ₩${fmt(interest)}(세후)가 현금으로 들어왔어요. 연 ${sv.rate}%였지만 받은 이자는 원금의 ${(interest / Math.max(pr, 1) * 100).toFixed(1)}%예요.`);
         this.log.push({ i: this.i, mi: this.step.mi, asset: '적금', act: '만기', amt: pr + interest, auto: true });
       } else keepS.push(sv);
@@ -237,7 +246,7 @@ class Game {
     const keepB = [];
     s.bonds.forEach(b => {
       if (b.maturity <= ym) {
-        s.cash += b.face;
+        this._with('채권', () => { s.cash += b.face; });
         this.notices.push(`${BOND_TYPES[b.type].name} 만기! 원금 ₩${fmt(b.face)}이 돌아왔어요.`);
         this.log.push({ i: this.i, mi: this.step.mi, asset: '채권', act: '만기', amt: b.face, auto: true });
       } else keepB.push(b);
@@ -266,7 +275,7 @@ class Game {
     this.plan = { sav: plan.sav, fund: plan.fund };
     const sav = plan.sav;
     if (sav > 0 && this.s.cash >= sav) {
-      this.s.cash -= sav;
+      this._with('적금', () => { this.s.cash -= sav; });
       this.s.savings.push({ monthly: sav, rate: this.month.sav, start: this.step.ym, maturity: addMonths(this.step.ym, 12), paid: [0], plan: true });
       this._rec({ asset: '적금', act: '가입', amt: sav, reason: '올해 돈 계획', memo: '', auto: true });
     }
@@ -445,3 +454,10 @@ class Game {
 
 function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
 function won(n) { return (n < 0 ? '−₩' : '₩') + fmt(Math.abs(n)); }
+
+// 거래·자동 처리 때 현금이 움직이면 어느 자산 몫인지 표시 (결산의 자산별 손익)
+[['deposit','예금'],['depositCancel','예금'],['settleMaturity','예금'],['savingsOpen','적금'],['savingsCancel','적금'],['_savingsPay','적금'],
+ ['bondBuy','채권'],['bondSell','채권'],['_coupons','채권'],['goldBuy','금'],['goldSell','금'],['stockBuy','주식'],['stockSell','주식'],
+ ['fundBuy','지수 투자'],['fundSell','지수 투자'],['_planFund','지수 투자'],['marginBuy','빚투·레버리지'],['marginSell','빚투·레버리지'],['_marginCheck','빚투·레버리지']
+].forEach(([m, tag]) => { const f = Game.prototype[m]; Game.prototype[m] = function (...a) { return this._with(tag, () => f.apply(this, a)); }; });
+['etfBuy', 'etfSell'].forEach(m => { const f = Game.prototype[m]; Game.prototype[m] = function (kind, ...a) { return this._with(kind === 'lev' ? '빚투·레버리지' : '지수 투자', () => f.call(this, kind, ...a)); }; });
