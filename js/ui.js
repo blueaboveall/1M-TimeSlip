@@ -615,7 +615,7 @@ function openYearEnd() {
       </div>
       <div class="dw-info ye-note">투자 손익은 월급으로 새로 넣은 돈을 빼고 계산했어요. 물가는 1년 동안 소비자물가가 오른 비율이에요.</div>
       <div class="ye-news"><b>올해 있었던 일</b>${yearNews(y) || '<span class="dw-info">큰 뉴스가 없었던 해예요</span>'}</div>
-      <div class="plan-foot"><button class="go-dark" id="ye-next">올해 돈 계획 ▶</button></div>
+      <div class="plan-foot"><button class="back-l fwd" id="ye-next">올해 돈 계획 ▶</button></div>
     </div>`;
   $('#ov-small').hidden = false;
   $('#ye-next').onclick = () => openPlan();
@@ -655,8 +655,8 @@ function demoGraph(on) {
   const VW = svg.clientWidth || 800, VH = svg.clientHeight || 215;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const X0 = 50, X1 = VW - 90, Y0 = 20, Y1 = VH - 34;
-  const tot = [100, 104, 109, 113, 118, 112, 96, 101, 108, 116, 123, 131], inv = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144];
-  const mx = 160, X = i => X0 + (X1 - X0) * i / 11, Y = v => Y1 - (Y1 - Y0) * v / mx;
+  const tot = [100, 106, 113, 121, 130, 141, 137, 146, 158, 171, 186, 203], inv = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144];
+  const mx = 220, X = i => X0 + (X1 - X0) * i / 11, Y = v => Y1 - (Y1 - Y0) * v / mx;
   const P = a => a.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
   const di = 6;
   svg.innerHTML = `<polygon points="${X(0)},${Y1} ${P(tot)} ${X(11)},${Y1}" fill="#fff6cc"/>` +
@@ -666,8 +666,7 @@ function demoGraph(on) {
     `<circle cx="${X(di)}" cy="${Y(tot[di])}" r="7" fill="#fff" stroke="#1f2328" stroke-width="3"/>` +
     `<circle cx="${X(11)}" cy="${Y(tot[11])}" r="6" fill="#1f2328"/>` +
     `<text x="${X(11) + 10}" y="${Y(tot[11]) + 5}" font-size="13" font-weight="900">총자산</text>` +
-    `<text x="${X(11) + 10}" y="${Y(inv[11]) + 5}" font-size="12" font-weight="700" fill="#4b535d">넣은 돈</text>` +
-    `<text x="${(X0 + X1) / 2}" y="${VH - 8}" font-size="12" font-weight="700" text-anchor="middle" fill="#4b535d">예시 그래프예요</text>`;
+    `<text x="${X(11) + 10}" y="${Y(inv[11]) + 5}" font-size="12" font-weight="700" fill="#4b535d">넣은 돈</text>` ;
   svg.onmousemove = ev => {
     const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * VW, sy = (ev.clientY - r.top) / r.height * VH;
     const near = Math.hypot(X(di) - sx, Y(tot[di]) - sy) < 14;
