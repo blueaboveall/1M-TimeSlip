@@ -331,10 +331,15 @@ input{font-family:inherit}
 .plan-d .dw-info{word-break:keep-all;padding-right:0}
 
 /* 멈춤 창 아래 칸: 고른 것과 상관없이 같은 크기 */
-#pextra{height:206px}
+#pextra{height:150px}
 #pextra>.drawer{height:100%}
 .pm-empty{height:100%;border:3px dashed var(--g);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--mut)}
-.dw-body.cf{grid-template-columns:1fr 300px;padding-right:140px}
+.dw-body.cf{grid-template-columns:1fr 300px;padding-right:129px}
+.dw-body.cf .dw-c:first-child{justify-content:center;padding-left:0}
+.dw-body.cf .dw-c.top{justify-content:flex-start;padding-top:2px}   /* 전부 팔기: 왼쪽 글을 오른쪽 "왜?"와 같은 높이에서 시작 */
+#pextra .dw-top{padding-right:36px}
+#pextra .warn{color:var(--ink)}
+#pextra .go{height:30px}   /* 멈춤 창 확정 버튼: 조금 얇게 */
 .dw-body.cf .dw-c:first-child{padding-right:20px}
 .cf-t{font-size:15px;font-weight:900}
 .cb-main{margin-left:auto;height:40px;border:3px solid var(--ink);background:#fff;font-size:14px;font-weight:900;padding:0 12px}

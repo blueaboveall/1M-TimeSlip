@@ -349,10 +349,12 @@ function drawDrawer() {
   }
   d.wkey = wkey;
   if (warn && buy && !G.firstWarn[wkey]) row += `<span class="warn">⚠ ${warn}</span>`;
+  let topWarn = '';
+  if (d.host !== '#drawer') { topWarn = /class="warn"/.test(row) ? row.slice(row.indexOf('<span class="warn">')) : ''; row = ''; }   // 멈춤 창 안: 아래 줄 없이 ⚠만 맨 위 줄 오른쪽에
   const tabs = TABS[A].map((t, k) => `<button data-tab="${k}" class="${k === d.tab ? 'on' : ''}">${t}</button>`).join('');
   const inPause = d.host !== '#drawer';
   $(d.host).innerHTML = `
-    <div class="dw-top"><b>${d.title || A}</b>${d.title ? '' : `<span class="dw-tabs">${tabs}</span>`}</div>
+    <div class="dw-top"><b>${d.title || A}</b>${d.title ? '' : `<span class="dw-tabs">${tabs}</span>`}${topWarn}</div>
     <button class="dw-x" aria-label="닫기">✕</button>
     <div class="dw-body ${inPause ? 'p' : ''}"><div class="dw-c">${c1}</div><div class="dw-c">${c2}</div><div class="dw-c">${whyCol()}</div></div>
     ${row ? `<div class="dw-row">${row}</div>` : ''}
@@ -485,13 +487,13 @@ function drawConfirm() {
   const c = pauseCtx, hold = c.decision === 'hold', R = REASON_SETS[hold ? 'hold' : 'sellAll'];
   const list = riskyList();
   const what = hold
-    ? `<div class="cf-t" style="margin-top:22px">아무것도 팔거나 사지 않고 그대로 가요.</div>`
-    : `<div class="cf-t" style="margin-top:22px">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
-       <div class="dw-lab" style="margin-top:6px">팔 것</div><div class="dw-info">${list.join(' · ')}</div>
+    ? `<div class="cf-t">아무것도 팔거나 사지 않고 그대로 가요.</div>`
+    : `<div class="cf-t">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
+       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' · ')}</div>
        <div class="dw-info mut">빚투는 판 돈으로 빌린 돈부터 갚고, 주식은 거래세 0.3%가 빠져요.</div>`;
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
-    <div class="dw-body cf"><div class="dw-c">${what}</div>
+    <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
     <div class="dw-c"><div class="dw-lab">왜?</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r">${R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
   $$('#pextra [data-w]').forEach(b => b.onclick = () => { c.reason = (c.reason + +b.dataset.w + 5) % 5; drawConfirm(); });
