@@ -10,7 +10,7 @@
 
 ## 실행 방법
 
-- **[100만원 타임슬립](https://blueaboveall.github.io/1M-TimeSlip/)**하면 바로 플레이할 수 있습니다.
+- [100만원 타임슬립](https://blueaboveall.github.io/1M-TimeSlip/)에서 바로 플레이할 수 있습니다.
 - 폴더를 PC에서 바로 열면(`file://`) 데이터를 못 읽습니다. 내 컴퓨터에서 확인하려면 이 폴더에서 아래 명령을 실행한 뒤 `http://localhost:8765`로 접속해 주세요.
 
 ```bash
