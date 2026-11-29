@@ -12,7 +12,7 @@ const MIX_COLOR = { 현금: '#b8c2cc', 예금: '#ffffff', 적금: '#dfe8f3', 채
 let DATA = null, G = null;
 const opt = { sc: 'S1', mode: 'normal' };
 let principle = null, timer = null, running = false, userStop = false;
-let feedItems = [], newsMain = null, newsMore = [], newsSide = [];
+let feedItems = [], newsMain = null, newsMore = [], newsSide = [], feedSig = '';
 let toastQ = [], toastBusy = false;
 let drawer = null;
 let queue = [];                    // 차례로 띄울 창 (만기 → 돈 계획 → 멈춤)
@@ -58,7 +58,7 @@ function startGame(forceGuide) {
   guideOnly = !!forceGuide;
   const sc = opt.sc === 'random' ? 'S1' : opt.sc;   // 시제품은 S1만
   G = new Game(DATA, sc, { mode: opt.mode, principle });
-  feedItems = []; newsMain = null; newsMore = []; newsSide = []; toastQ = []; drawer = null; queue = []; userStop = false;
+  feedItems = []; newsMain = null; newsMore = []; newsSide = []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false;
   $('#drawer').hidden = true; $('#dock-cards').hidden = false;
   ['#ov-pause', '#ov-menu', '#ov-small'].forEach(s => $(s).hidden = true);
   show('scr-game');
@@ -175,10 +175,14 @@ function render() {
   $('#m-pl').className = pl > 0 ? 'up' : pl < 0 ? 'down' : '';
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
-  const fd = $('#feed');
-  fd.className = 'feed-list sc-' + G.sc;
-  fd.innerHTML = feedItems.length ? feedHTML(feedItems) : '<div class="empty">조용한 하루예요.</div>';
-  if (G.sc !== 'S2') fd.scrollTop = fd.scrollHeight;
+  // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
+  const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
+  if (sig !== feedSig) {
+    feedSig = sig;
+    fd.className = 'feed-list sc-' + G.sc;
+    fd.innerHTML = feedItems.length ? feedHTML(feedItems) : '<div class="empty">조용한 하루예요.</div>';
+    fd.scrollTop = G.sc === 'S2' ? 0 : fd.scrollHeight;
+  }
   renderMix(); renderGraph(); renderDock();
 }
 function renderMix() {

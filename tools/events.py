@@ -1,4 +1,10 @@
-import json
+import json, os
+def _out():
+    # tools/ 안에서 실행하면 ../data, 작업 폴더(build/)에서 실행하면 ../site/data
+    b = os.path.dirname(os.path.abspath(__file__))
+    for d in (os.path.join(b, '..', 'data'), os.path.join(b, '..', 'site', 'data')):
+        if os.path.exists(os.path.join(d, 'months.json')): return os.path.join(d, 'events.json')
+    raise SystemExit('data/months.json을 찾지 못했어요')
 N=lambda sc,i,d,t,stock=None,**k: dict(sc=sc,id=i,date=d,type='news',text=t,stock=stock,**k)
 R=lambda sc,i,d,t,stock=None,by=None,**k: dict(sc=sc,id=i,date=d,type='rumor',text=t,stock=stock,by=by,**k)
 D=lambda sc,i,d,t,stock,title: dict(sc=sc,id=i,date=d,type='disclosure',text=t,stock=stock,title=title)
@@ -204,5 +210,5 @@ for e in E:
     out.setdefault(e['sc'],[]).append({k:v for k,v in e.items() if k!='sc' and v is not None})
 for sc in out: out[sc].sort(key=lambda e:e['date'])
 NM={1: '준호', 2: '민수', 3: '현우', 4: '지은', 5: '지현', 6: '민석', 8: '성민', 9: '지훈', 10: '고모', 11: '정훈', 12: '은정', 13: '수진', 14: '수빈', 15: '예진', 17: '성훈'}
-json.dump({'events':out,'friends':{k:{'emoji':v[0],'label':v[1],'name':NM[k]} for k,v in FR.items()}},open('/home/claude/site/data/events.json','w'),ensure_ascii=False,indent=0)
+json.dump({'events':out,'friends':{k:{'emoji':v[0],'label':v[1],'name':NM[k]} for k,v in FR.items()}},open(_out(),'w'),ensure_ascii=False,indent=0)
 for sc,v in out.items(): print(sc,len(v),{t:sum(1 for e in v if e['type']==t) for t in ('news','rumor','disclosure','alert','friend')})

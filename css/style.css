@@ -131,7 +131,7 @@ input{font-family:inherit}
 #drawer .adds button{height:22px}
 #drawer .stepper .b,#drawer .stepper input,#drawer .why .b,#drawer .why .r{height:30px}
 #drawer .stepper .b,#drawer .why .b{width:30px}
-#drawer .memo{height:26px}
+#drawer .memo,.drawer .memo{height:26px;line-height:21px;padding-bottom:.5px}
 #drawer .go{bottom:8px;height:40px}
 #drawer .go.up{bottom:50px}
 #drawer .dw-row{padding-top:5px;min-height:32px;margin-top:0}
@@ -174,8 +174,8 @@ input{font-family:inherit}
 .why{display:flex;gap:5px}
 .why .b{width:34px;height:34px;border:3px solid var(--ink);background:#fff;font-size:13px;font-weight:900;padding:0}
 .why .r{width:162px;height:34px;border:3px solid var(--ink);background:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0 4px}
-.memo{width:240px;height:30px;border:2px solid var(--ink);background:#fff;font-size:12px;padding:0 10px}
-.memo::placeholder{color:var(--ph)}
+.memo{width:240px;height:30px;border:2px solid var(--ink);background:#fff;font-size:12px;padding:0 10px .5px;line-height:25px;box-sizing:border-box}
+.memo::placeholder{color:var(--ph);line-height:inherit}
 .go{position:absolute;right:12px;bottom:10px;width:91px;height:48px;border:3px solid var(--ink);background:var(--ink);color:#fff;font-size:15px;font-weight:900}
 .go.wide{width:auto;padding:0 14px}
 .go.up{bottom:54px}
