@@ -681,7 +681,7 @@ function demoGraph(on) {
   svg.onmouseleave = () => { tip.hidden = true; };
 }
 let guideK = 0;
-function openGuide() { guideK = 0; $('#coach').hidden = false; drawGuide(); }
+function openGuide() { guideK = 0; const c = $('#coach'); c.classList.add('still'); c.hidden = false; drawGuide(); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('still'))); }
 function drawGuide() {
   const [sel, t, body] = GUIDE[guideK];
   const stage = $('#stage').getBoundingClientRect(), k = stage.width / 1280;
