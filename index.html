@@ -12,35 +12,29 @@
 <body>
 <div id="stage">
 
-<!-- B0 타이틀 -->
+<!-- B0 시작 화면 -->
 <section id="scr-title" class="screen on">
-  <div class="title-box">
-    <h1>100만원<br>타임슬립</h1>
-    <p class="sub">통장에 100만원, 그리고 10년.<br>어느 10년인지는 끝나야 알려줘요.</p>
-    <div class="title-menu">
-      <button class="btn big primary" data-go="start">▶ START</button>
-      <button class="btn big" data-go="option">OPTION</button>
-      <button class="btn big" data-go="guide">GUIDE</button>
-    </div>
+  <div class="t-logo"><div class="t-name">100만원<br>타임슬립</div></div>
+  <div class="t-menu">
+    <button class="t-btn" data-go="start">▶ START</button>
+    <button class="t-btn" data-go="option">OPTION</button>
+    <button class="t-btn" data-go="guide">GUIDE</button>
   </div>
 </section>
 
-<!-- B0-1 옵션 -->
+<!-- B0-1 OPTION -->
 <section id="scr-option" class="screen">
-  <div class="panel option-box">
+  <div class="o-box">
     <h2>OPTION</h2>
-    <div class="opt-row"><b>시나리오</b>
-      <div class="seg" id="opt-sc">
-        <button data-v="random">랜덤</button><button data-v="S1" class="on">S1</button>
-        <button data-v="S2" disabled title="준비 중">S2</button><button data-v="S3" disabled title="준비 중">S3</button>
-      </div>
+    <div class="o-lab">시나리오</div>
+    <div class="o-seg sc" id="opt-sc">
+      <button data-v="random">랜덤</button><button data-v="S1" class="on">S1</button>
+      <button data-v="S2" disabled title="준비 중">S2</button><button data-v="S3" disabled title="준비 중">S3</button>
     </div>
-    <p class="hint">시제품은 S1만 열려 있어요. 랜덤도 S1로 시작해요.</p>
-    <div class="opt-row"><b>모드</b>
-      <div class="seg" id="opt-mode"><button data-v="normal" class="on">일반 모드</button><button data-v="fast">빠른 모드</button></div>
-    </div>
-    <p class="hint" id="opt-fast-hint" hidden>빠른 모드는 두 번째 플레이에서 추천해요.</p>
-    <button class="btn" data-go="title">◀ BACK</button>
+    <div class="o-lab">모드</div>
+    <div class="o-seg md" id="opt-mode"><button data-v="normal" class="on">일반 모드</button><button data-v="fast">빠른 모드</button></div>
+    <div class="o-hint" id="opt-hint">시제품은 S1만 열려 있어요. 랜덤도 S1로 시작해요.</div>
+    <button class="o-back" data-go="title">◀ BACK</button>
   </div>
 </section>
 
@@ -53,19 +47,20 @@
         <div class="tl-cells" id="tl-cells"></div>
         <div class="tl-labels"><span>1년차</span><span id="tl-now">1년차 1월</span><span>10년차</span></div>
       </div>
-      <button class="btn icon" id="btn-pause" aria-label="일시정지">Ⅱ</button>
+      <button class="sq" id="btn-time" aria-label="시간 멈추기">Ⅱ</button>
+      <button class="sq" id="btn-menu" aria-label="설정 메뉴"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.8 7.8 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
     </section>
 
     <div class="mid">
-      <section class="card assets-panel" id="g-money">
+      <section class="card left">
         <div class="money" id="money">
           <div class="mbox"><div class="mlab">총자산</div><div class="mval" id="m-total">₩0</div></div>
           <div class="mbox"><div class="mlab">현금</div><div class="mval" id="m-cash">₩0</div></div>
-          <div class="mflow"><div><span>월급</span><span id="m-sal"></span></div><div><span>생활비</span><span id="m-liv"></span></div></div>
+          <div class="mflow"><div><span>월급</span><span id="m-sal"></span></div><div><span>생활비</span><span id="m-liv"></span></div><div><span id="m-pl-l">투자 손익</span><span id="m-pl"></span></div></div>
         </div>
         <div class="graph" id="g-graph">
           <div class="graph-head"><strong>내 돈의 흐름</strong>
-            <span class="lg"><i class="l-solid"></i>총자산</span><span class="lg muted"><i class="l-dash"></i>넣은 돈</span><span class="lg"><i class="l-dot"></i>멈춘 곳</span></div>
+            <span class="lg">— 총자산</span><span class="lg mut">- - 넣은 돈</span><span class="lg"><i class="l-dot"></i>멈춘 곳</span></div>
           <div class="graph-body"><svg id="graph"></svg><div class="tip" id="graph-tip" hidden></div></div>
         </div>
         <div class="mix" id="g-mix">
@@ -74,8 +69,8 @@
         </div>
       </section>
 
-      <aside class="card side" id="g-news">
-        <section class="news">
+      <aside class="card side" id="g-side">
+        <section class="news" id="g-news">
           <strong class="h">오늘의 뉴스</strong>
           <div class="headline" id="news-main">—</div>
           <div class="news-more" id="news-more"></div>
@@ -89,40 +84,32 @@
 
     <section class="dock" id="dock">
       <div class="dock-cards" id="dock-cards"></div>
-      <div class="drawer card" id="drawer" hidden></div>
+      <div class="drawer" id="drawer" hidden></div>
     </section>
   </div>
 
-  <!-- 멈춤 -->
-  <div class="overlay" id="ov-pause" hidden><div class="modal card pause" id="pause-box"></div></div>
-  <!-- 일시정지 메뉴 -->
+  <div class="overlay" id="ov-pause" hidden><div class="pm" id="pause-box"></div></div>
   <div class="overlay" id="ov-menu" hidden>
-    <div class="modal card menu">
+    <div class="menu">
       <h2>PAUSE</h2>
-      <button class="btn big primary" id="menu-resume">▶ 계속하기</button>
-      <div class="menu-mode"><b>모드 바꾸기</b><div class="seg" id="menu-mode"><button data-v="normal">일반 모드</button><button data-v="fast">빠른 모드</button></div></div>
-      <button class="btn big" id="menu-quit">종료하기</button>
+      <button class="mb dark" id="menu-resume">▶ 계속하기</button>
+      <div class="m-mode"><div class="m-lab">모드 바꾸기</div><div class="m-seg" id="menu-mode"><button data-v="normal">일반 모드</button><button data-v="fast">빠른 모드</button></div></div>
+      <button class="mb" id="menu-quit">종료하기</button>
     </div>
   </div>
-  <!-- 만기 -->
-  <div class="overlay" id="ov-mature" hidden><div class="modal card small" id="mature-box"></div></div>
-  <!-- 가이드 -->
+  <div class="overlay" id="ov-small" hidden><div class="sm" id="small-box"></div></div>
   <div class="coach" id="coach" hidden>
     <div class="coach-hole" id="coach-hole"></div>
-    <div class="coach-box card" id="coach-box"></div>
+    <div class="coach-arrow" id="coach-arrow"></div>
+    <div class="coach-box" id="coach-box"></div>
   </div>
   <div class="toast" id="toast" hidden></div>
 </section>
 
 <!-- B3 결과 -->
-<section id="scr-result" class="screen scroll">
-  <div class="result" id="result"></div>
-</section>
-
+<section id="scr-result" class="screen scroll"><div class="result" id="result"></div></section>
 <!-- B4 원칙 -->
-<section id="scr-principle" class="screen scroll">
-  <div class="principle" id="principle"></div>
-</section>
+<section id="scr-principle" class="screen scroll"><div class="principle" id="principle"></div></section>
 
 </div>
 <script src="js/engine.js"></script>

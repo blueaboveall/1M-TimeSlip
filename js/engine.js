@@ -4,7 +4,19 @@
 'use strict';
 
 const START_CASH = 1000000;
-const REASONS = ['더 오를 것 같아서', '뉴스를 보고', '주변 이야기를 듣고', '손해 보기 싫어서', '그냥 감으로'];
+/* 결정 이유: 자산·행동마다 다른 5가지 */
+const REASON_SETS = {
+  buy:        ['더 오를 것 같아서', '많이 떨어져서 싸 보여서', '뉴스를 보고', '주변 이야기를 듣고', '그냥 감으로'],
+  sell:       ['더 떨어질 것 같아서', '이익을 챙기려고', '손해를 더 보기 싫어서', '뉴스를 보고', '주변 이야기를 듣고'],
+  marginBuy:  ['더 크게 벌고 싶어서', '꼭 오를 것 같아서', '뉴스를 보고', '주변 이야기를 듣고', '그냥 감으로'],
+  marginSell: ['강제로 팔릴까 봐', '이자가 부담돼서', '이익을 챙기려고', '손해를 더 보기 싫어서', '주변 이야기를 듣고'],
+  save:       ['안전하게 모으려고', '금리가 괜찮아서', '투자가 불안해서', '주변 이야기를 듣고', '그냥 감으로'],
+  cancel:     ['다른 데 투자하려고', '금리가 더 좋은 데로 옮기려고', '현금으로 갖고 있으려고', '주변 이야기를 듣고', '그냥 감으로'],
+  bondBuy:    ['정해진 이자를 받으려고', '금리가 높아서', '주식이 불안해서', '뉴스를 보고', '주변 이야기를 듣고'],
+  bondSell:   ['값이 올라 이익을 챙기려고', '금리가 올라 값이 더 떨어질까 봐', '다른 데 투자하려고', '뉴스를 보고', '그냥 감으로'],
+  hold:       ['원래 계획대로', '곧 다시 오를 것 같아서', '팔면 손해가 확정돼서', '뭘 해야 할지 몰라서', '주변 이야기를 듣고'],
+  sellAll:    ['더 떨어질 것 같아서', '손해를 더 보기 싫어서', '무서워서', '뉴스를 보고', '주변 이야기를 듣고'],
+};
 const BOND_TYPES = {
   gov3:  { name: '나라채 3년',     years: 3,  risk: 2 },
   gov10: { name: '나라채 10년',    years: 10, risk: 2 },
@@ -99,6 +111,7 @@ class Game {
     this.mixMonthly = [];                // 매달 자산군 비중
     this.pauseRecords = [];
     this.pendingMaturity = [];
+    this.plan = { sav: 0, fund: 0 };   // 올해 돈 계획: 매달 적금·인덱스 펀드로 보낼 금액(원, 만원 단위)
   }
 
   get step() { return this.steps[this.i]; }
@@ -191,6 +204,7 @@ class Game {
       this._maturities();
       this._savingsPay();
       this._coupons();
+      if (st.mi % 12 !== 0) this._planFund();
     } else if (st.mi === 0 && st.first) {
       // 첫 달: 월급 첫 지급
       s.cash += m.salary - m.living; this.invested += m.salary - m.living; this.flows[0].amt += m.salary - m.living;
@@ -248,6 +262,25 @@ class Game {
       }
     });
     this.pendingMaturity = [];
+  }
+  surplus() { return this.month.salary - this.month.living; }
+  /* 올해 돈 계획 (매년 1월) — 남는 돈의 일부를 1년 적금과 인덱스 펀드 적립으로 자동이체 */
+  applyPlan(plan) {
+    this.plan = { sav: plan.sav, fund: plan.fund };
+    const sav = plan.sav;
+    if (sav > 0 && this.s.cash >= sav) {
+      this.s.cash -= sav;
+      this.s.savings.push({ monthly: sav, rate: this.month.sav, start: this.step.ym, maturity: addMonths(this.step.ym, 12), paid: [0], plan: true });
+      this._rec({ asset: '적금', act: '가입', amt: sav, reason: '올해 돈 계획', memo: '', auto: true });
+    }
+    this._planFund();
+    this._rec({ asset: '-', act: '돈 계획', reason: '올해 돈 계획', memo: '', auto: true, plan: { ...this.plan } });
+  }
+  _planFund() {
+    const amt = this.plan.fund;
+    if (amt <= 0 || this.s.cash < amt) return;
+    this.s.cash -= amt; this.s.fund.units += amt / this.fundPx; this.s.fund.cost += amt;
+    this._rec({ asset: '지수 투자', act: '사기', name: '인덱스 펀드', amt, reason: '올해 돈 계획', memo: '', auto: true });
   }
   _savingsPay() {
     const s = this.s;
