@@ -26,6 +26,7 @@ async function boot() {
   fit(); window.addEventListener('resize', fit);
   bindTitle();
   document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !$('#coach').hidden) { const nx = $('#cg-next'); if (nx) { e.preventDefault(); nx.click(); } return; }   // 가이드: 엔터 = 다음
     if (e.code === 'Space' && $('#scr-game').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); toggleTime(); }
   });
 }
@@ -83,6 +84,7 @@ function loop() {                    // 멈춘 동안은 시간이 쌓이지 않
   if (!running) return;
   const b = blocked();
   $('#g-timeline').classList.toggle('stopped', !!b);
+  syncTimeUI();
   if (b) return;
   elapsed += dt;
   if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(); return; } step(); }
@@ -94,11 +96,18 @@ function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조
   const inMonth = st.nw ? (st.w - 1 + part) / st.nw : part;
   f.style.width = ((st.mi % 12 + inMonth) / 12 * 100).toFixed(2) + '%';
 }
+// 사고팔기 창(노란 창)을 연 동안도 '일시정지'와 같게 보임: ▶ 버튼 + '· 시간 멈춤'
+function cardOpen() { return !!(drawer && drawer.host === '#drawer'); }
+function syncTimeUI() {
+  const st = userStop || cardOpen();
+  $('#btn-time').textContent = st ? '▶' : 'Ⅱ';
+  $('#btn-time').classList.toggle('on', st);
+  $('#tl-now').classList.toggle('stop', st);
+}
 function toggleTime() {
-  userStop = !userStop;
-  $('#btn-time').textContent = userStop ? '▶' : 'Ⅱ';
-  $('#btn-time').classList.toggle('on', userStop);
-  $('#tl-now').classList.toggle('stop', userStop);
+  if (userStop || cardOpen()) { userStop = false; if (cardOpen()) closeDrawer(); }   // ▶(또는 스페이스바): 창을 닫고 다시 흐름
+  else userStop = true;
+  syncTimeUI();
   $('#g-timeline').classList.toggle('stopped', blocked() ? true : false);
 }
 
@@ -161,6 +170,16 @@ function newsLine(e) {
   return `<div class="line sub"><span>${esc(e.text)}</span></div>`;
 }
 
+// 오늘의 뉴스 칸(높이 고정)에 글이 넘칠 때만 글자를 한 단계씩 줄여 스크롤 없이 다 보이게
+const NEWS_FIT = [[20, 14, 10, 6], [18, 13, 8, 5], [17, 12.5, 7, 4], [16, 12, 6, 3], [15, 11.5, 5, 2]];   // 헤드라인 · 아래 줄 · 칸 간격 · 줄 간격(px)
+function fitNews() {
+  const box = $('#g-news'), more = $('#news-more');
+  let k = 0;
+  const apply = i => { const [h, l, g, lg] = NEWS_FIT[i]; box.style.setProperty('--nh', h + 'px'); box.style.setProperty('--nl', l + 'px'); box.style.setProperty('--ng', g + 'px'); box.style.setProperty('--nlg', lg + 'px'); };
+  apply(0);
+  while (more.scrollHeight > more.clientHeight + 1 && k < NEWS_FIT.length - 1) apply(++k);
+  box.classList.toggle('fit', k > 0);
+}
 /* ---------- 그리기 ---------- */
 function render() {
   const st = G.step, m = G.month, v = G.values();
@@ -181,6 +200,7 @@ function render() {
   $('#m-pl').className = pl > 0 ? 'up' : pl < 0 ? 'down' : '';
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
+  fitNews();
   // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
   const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
   if (sig !== feedSig) {
@@ -192,6 +212,17 @@ function render() {
   renderMix(); renderGraph(); renderDock();
 }
 function renderMix() {
+  const title = $('#g-mix strong');
+  if (typeof graphMode !== 'undefined' && graphMode === 'stk') {   // 주식차트를 켜 둔 동안: 가진 주식(빚투로 산 것 포함)을 종목별 평가액 비율로
+    title.textContent = '현재 주식 구성';
+    const s = G.s, val = G.stockNames.map((n, k) => ({ n, k, v: (s.stocks[n].n + s.margin[n].n) * (G.px(n) || 0) })).filter(o => o.v > 0);
+    const tot = val.reduce((a, o) => a + o.v, 0);
+    if (!tot) { $('#mixbar').innerHTML = '<span style="flex:1;background:#eef1f5"></span>'; $('#mixlg').innerHTML = '<span class="mut">가진 주식이 없어요</span>'; return; }
+    $('#mixbar').innerHTML = val.map(o => `<span style="flex:${o.v};background:${STOCK_COL[o.k]}"></span>`).join('');
+    $('#mixlg').innerHTML = val.map(o => `<span><i style="background:${STOCK_COL[o.k]}"></i>${o.n} ${Math.round(o.v / tot * 100)}%</span>`).join('');
+    return;
+  }
+  title.textContent = '현재 자산 구성';
   const mx = G.mix(); const tot = Object.values(mx).reduce((a, x) => a + Math.max(x, 0), 0) || 1;
   const parts = Object.entries(mx).filter(([, x]) => x > 0.5);
   $('#mixbar').innerHTML = parts.map(([k, x]) => `<span style="flex:${x};background:${MIX_COLOR[k]}"></span>`).join('');
@@ -204,9 +235,9 @@ const STOCK_COL = ['#1f2328', '#2a5bd7', '#d33', '#2f9e44', '#8a5a00'];
 function idxName() { return G.step && G.step.ym < '2005-11' ? '종합주가지수' : '코스피'; }   // 이름 바뀐 날 2005-11-01
 function renderGTabs() {
   const box = $('#gtabs'); if (!box) return;
-  const nm = { me: '내돈의흐름', idx: idxName(), stk: `종목${G.stockNames.length}개` };
+  const nm = { me: '내자산흐름', idx: idxName(), stk: '주식차트' };
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
-  box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); });
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
   const g = $('#g-graph'), scr = $('#scr-game');
   box.style.top = (g.getBoundingClientRect().top - scr.getBoundingClientRect().top) / (scr.getBoundingClientRect().height / 820) + 8 + 'px';
 }
@@ -236,9 +267,9 @@ function renderMarketGraph(svg, H, VW, VH) {
       `<polyline points="${pts.join(' ')}" fill="none" stroke="#1d4f91" stroke-width="3.5" stroke-linejoin="round"/>` + base +
       `<circle cx="${X(hx(last))}" cy="${Y(lv)}" r="6" fill="#1d4f91"/><text x="${X(hx(last)) + 10}" y="${Y(lv) + 5}" font-size="14" font-weight="900">${lv.toFixed(2)}</text>` +
       `<text x="${X(hx(last)) + 10}" y="${Y(lv) + 22}" font-size="12" font-weight="700" fill="${up ? '#d33' : '#2a5bd7'}">처음보다 ${up ? '+' : ''}${Math.round((lv / first - 1) * 100)}%</text>` + graphTicks(X, X0, X1, VH, span);
-    hover = j => `<b>${G.label(G.steps[H[j].i])}</b>${idxName()} ${v[j].toFixed(2)}`;
+    hover = j => `<b>${G.label(G.steps[H[j].i])}</b>${G.steps[H[j].i].ym < '2005-11' ? '종합주가지수' : '코스피'} ${v[j].toFixed(2)}`;   // 그 시점의 이름
   } else {
-    graphHead(`<strong>종목 ${G.stockNames.length}개</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
+    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
     const names = G.stockNames;
     const ser = names.map(n => { let b = null; return H.map(h => { const p = G.steps[h.i].px.stocks[n]; if (!p) return null; if (b === null) b = p; return p / b; }); });
     const all = ser.flat().filter(x => x);
@@ -272,7 +303,7 @@ function renderGraph() {
   const H = G.history, svg = $('#graph');
   renderGTabs();
   if (graphMode !== 'me') { const VW0 = svg.clientWidth || 800, VH0 = svg.clientHeight || 215; svg.setAttribute('viewBox', `0 0 ${VW0} ${VH0}`); renderMarketGraph(svg, H, VW0, VH0); return; }
-  graphHead('<strong>내 돈의 흐름</strong><span class="lg">— 총자산</span><span class="lg mut">- - 넣은 돈</span><span class="lg"><i class="l-dot"></i>멈춘 곳</span>');
+  graphHead('<strong>내 자산 흐름</strong><span class="lg">— 총자산</span><span class="lg mut">- - 넣은 돈</span><span class="lg"><i class="l-dot"></i>멈춘 곳</span>');
   const VW = svg.clientWidth || 800, VH = svg.clientHeight || 215;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const X0 = 50, X1 = VW - 90, Y0 = 20, Y1 = VH - 34;
@@ -328,8 +359,8 @@ function renderDock() {
     card('예금', won(v.dep), `연 ${m.dep}%`),
     card('적금', won(v.sav), sav ? `매달 ${won(sav)}` : `연 ${m.sav}%`),
     card('채권', won(v.bond), `나라채 3년 연 ${m.bond.gov3}%`),
-    card('금', `${fmt(s.gold.g)}g · ${won(v.gold)}`, `1g ${won(G.goldPx)}`),
-    card('주식', `${fmt(nStock)}주 · ${won(v.stock)}`, stockSub, stockCls),
+    card('금', `${fmt(s.gold.g)}g / ${won(v.gold)}`, `1g ${won(G.goldPx)}`),
+    card('주식', `${fmt(nStock)}주 / ${won(v.stock)}`, stockSub, stockCls),
     card('지수 투자', won(v.fund + v.etf + v.lev), G.etfPx ? '인덱스 펀드 · ETF' : '인덱스 펀드'),
     card('빚투', won(v.margin), loan ? `빌린 돈 ${won(loan)}` : `이자 연 ${G.marginRate().toFixed(2)}%`),
   ].join('');
@@ -372,7 +403,7 @@ function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${M
 function drawDrawer() {
   const d = drawer, g = G, s = g.s, m = g.month, A = d.asset, buy = d.tab === 0;
   let c1 = '', c2 = '', act = '', row = '', warn = '', wkey = 'price';
-  d.max = 0;
+  d.max = 0; d.span = false;
   if (A === '예금' || A === '적금') {
     const dep = A === '예금', list = dep ? s.deposits : s.savings;
     const holds = list.map((x, k) => dep
@@ -381,10 +412,11 @@ function drawDrawer() {
     if (buy) {
       c1 = `<div class="dw-lab">상품</div><div class="pbox">${dep ? '1년 정기예금' : '1년 정기적금'}</div><div class="dw-info">연 ${dep ? m.dep : m.sav}% · ${dep ? '1년 고정' : '12회'}</div>`;
       c2 = moneyCol(dep ? '얼마?' : '매달 얼마?'); act = dep ? '넣기 ▶' : '가입 ▶';
-      if (list.length) row = `<span class="k">가입 중</span><div class="holds">${holds}</div>`;
+      if (list.length) row = `<span class="k">가입 중</span><span class="sum">${list.length}개 · ${dep ? `합계 ${won(list.reduce((a, x) => a + x.amt, 0))}` : `매달 합계 ${won(list.reduce((a, x) => a + x.monthly, 0))}`}</span><button class="sum-go" data-totab="1">해지 탭에서 보기 ▶</button>`;
     } else {
-      c1 = `<div class="dw-lab">가입 중</div><div class="hlist">${holds || '<span class="dw-info">가입한 게 없어요</span>'}</div>`;
-      c2 = `<div class="dw-info" style="margin-top:20px">중도 해지하면 약정 이자의 절반만 받아요.<br>해지할 것 옆의 버튼을 눌러요.</div>`;
+      d.span = true;   // 목록은 왼쪽 두 칸을 합쳐서, 많으면 그 안에서 스크롤
+      c1 = `<div class="dw-lab">가입 중${list.length ? ` ${list.length}개` : ''}</div><div class="hlist">${holds || '<span class="dw-info">가입한 게 없어요</span>'}</div>`;
+      row = `<span class="info">중도 해지하면 약정 이자의 절반만 받아요. 해지할 것 옆의 버튼을 눌러요.</span>`;
     }
   } else if (A === '채권') {
     if (!d.prod || m.bond[d.prod] == null) d.prod = 'gov3';
@@ -393,11 +425,11 @@ function drawDrawer() {
       c1 = `<div class="dw-lab">종류${errTag('prod')}</div><div class="chips two">${Object.entries(BOND_TYPES).map(([k, b]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${m.bond[k] == null ? 'disabled title="2000년 10월부터 있어요"' : ''}>${b.name}<small>${m.bond[k] != null ? '연 ' + m.bond[k] + '%' : '아직 없음'}</small></button>`).join('')}</div><div class="dw-info">산 달 금리로 고정 · 이자 6개월마다</div>`;
       c2 = moneyCol('얼마?'); act = '사기 ▶';
       wkey = d.prod === 'bbb3' ? 'bbb3' : 'bond'; warn = RISK_WARN[wkey];
-      if (s.bonds.length) row = `<span class="k">가진 채권</span><div class="holds">${holds}</div>`;
+      if (s.bonds.length) row = `<span class="k">가진 채권</span><span class="sum">${s.bonds.length}개 · 산 금액 ${won(s.bonds.reduce((a, b) => a + b.face, 0))} · 지금 팔면 ${won(s.bonds.reduce((a, b) => a + g.bondValue(b), 0))}</span><button class="sum-go" data-totab="1">팔기 탭에서 보기 ▶</button>`;
     } else {
-      c1 = `<div class="dw-lab">가진 채권</div><div class="hlist">${holds || '<span class="dw-info">가진 채권이 없어요</span>'}</div>`;
-      c2 = `<div class="dw-info" style="margin-top:20px">지금 시장 금리로 다시 계산한 값에 팔아요.<br>팔 채권 옆의 버튼을 눌러요.</div>`;
-      row = `<span class="warn">⚠ ${RISK_WARN.bond}</span>`;
+      d.span = true;
+      c1 = `<div class="dw-lab">가진 채권${s.bonds.length ? ` ${s.bonds.length}개` : ''}</div><div class="hlist">${holds || '<span class="dw-info">가진 채권이 없어요</span>'}</div>`;
+      row = `<span class="info">지금 시장 금리로 다시 계산한 값에 팔아요. 팔 채권 옆의 버튼을 눌러요.</span><span class="warn">⚠ ${RISK_WARN.bond}</span>`;
     }
   } else if (A === '금') {
     const gm = goldMethod(g.step.ym);
@@ -415,7 +447,7 @@ function drawDrawer() {
       const p = pxOf(d.prod), h = s[key][d.prod];
       d.max = buy ? (mg ? g.marginMax(d.prod) : Math.floor(s.cash / p)) : h.n;
       let info = `1주 ${won(p)} · 보유 ${fmt(h.n)}주`;
-      if (mg) info += ` · 이자 연 ${g.marginRate().toFixed(2)}%`;
+      if (mg) info += h.loan ? `<br>빌린 돈 ${won(h.loan)} · 담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}% · 이자 연 ${g.marginRate().toFixed(2)}%` : ` · 이자 연 ${g.marginRate().toFixed(2)}%`;
       else if (h.n) info += buy ? ` · 평균단가 ${won(h.cost / h.n)}` : `<br>평균단가 ${won(h.cost / h.n)} · 지금 팔면 ${pctTxt(p / (h.cost / h.n) - 1)}`;
       c1 += `<div class="dw-info">${info}</div>`;
       c2 = qtyCol('몇 주?', '주');
@@ -425,7 +457,7 @@ function drawDrawer() {
     act = buy ? (mg ? '빌려서 사기 ▶' : '사기 ▶') : (mg ? '팔고 갚기 ▶' : '팔기 ▶');
     if (mg) {
       const loans = g.marginNames.filter(n => s.margin[n].n);
-      if (loans.length) row = `<span class="k">빌린 돈</span><div class="holds">${loans.map(n => `<span class="hold">${n} ${won(s.margin[n].loan)} · 담보비율 ${Math.round(g.marginRatio(n) * 100)}%${buy ? `<button data-totab="1">갚기</button>` : ''}</span>`).join('')}</div>`;
+      if (loans.length) row = `<span class="k">빌린 돈</span><span class="sum">${loans.length}종목 · 합계 ${won(loans.reduce((a, n) => a + s.margin[n].loan, 0))} · 가장 낮은 담보비율 ${Math.round(Math.min(...loans.map(n => g.marginRatio(n))) * 100)}%</span>${buy ? '<button class="sum-go" data-totab="1">갚기 탭에서 보기 ▶</button>' : ''}`;
       if (buy) { wkey = 'margin'; warn = RISK_WARN.margin; }
     } else if (buy) warn = RISK_WARN.price;
   } else if (A === '지수 투자') {
@@ -445,6 +477,8 @@ function drawDrawer() {
     if (buy) { wkey = d.prod === 'lev' ? 'margin' : 'price'; warn = RISK_WARN[wkey]; }
   }
   d.wkey = wkey;
+  // 창 안의 정보 줄(가격·보유·평균단가, 금리·만기 등)은 가운데점 대신 ' / '로 구분
+  [c1, c2, row] = [c1, c2, row].map(x => x.replace(/ · /g, ' / '));
   if (warn && buy && !G.firstWarn[wkey]) row += `<span class="warn">⚠ ${warn}</span>`;
   let topWarn = '';
   if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이
@@ -453,7 +487,7 @@ function drawDrawer() {
   $(d.host).innerHTML = `
     <div class="dw-top"><b>${d.title || A}</b>${d.title ? (d.sw ? `<span class="dw-tabs">${d.sw.map(a => `<button data-asset="${a}" class="${a === A ? 'on' : ''}">${a}</button>`).join('')}</span>` : '') : `<span class="dw-tabs">${tabs}</span>`}${topWarn}</div>
     ${inPause ? '' : '<button class="dw-x" aria-label="닫기">✕</button>'}
-    <div class="dw-body ${inPause ? 'p' : ''}"><div class="dw-c">${c1}</div><div class="dw-c">${c2}</div><div class="dw-c">${whyCol()}</div></div>
+    <div class="dw-body ${inPause ? 'p' : ''}">${d.span ? `<div class="dw-c span2">${c1}</div>` : `<div class="dw-c">${c1}</div><div class="dw-c">${c2}</div>`}<div class="dw-c">${whyCol()}</div></div>
     ${row ? `<div class="dw-row">${row}</div>` : ''}
     ${act ? `<button class="go ${act.length > 6 ? 'wide' : ''} ${row ? 'up' : ''}" id="dw-go">${act}</button>` : ''}`;
   bindDrawer($(d.host));
@@ -588,7 +622,7 @@ function drawConfirm() {
   const what = hold
     ? `<div class="cf-t">아무것도 팔거나 사지 않고 그대로 가요.</div>`
     : `<div class="cf-t">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
-       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' · ')}</div>
+       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' / ')}</div>
        <div class="dw-info mut">빚투는 판 돈으로 빌린 돈부터 갚고, 주식은 거래세 0.3%가 빠져요.</div>`;
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
@@ -756,18 +790,18 @@ function bindGame() {
 const GUIDE = [
   ['#money', '내 돈', ['총자산은 가진 걸 모두 지금 값으로 더한 돈이에요.', '현금은 지금 바로 넣거나 살 때 쓸 수 있는 돈이에요.', '매달 월급이 들어오고 생활비가 빠져요.']],
   ['#g-timeline', '10년 타임라인', ['한 칸이 1년이에요. 한 달은 3초마다 저절로 지나가요.', 'Ⅱ(또는 스페이스바)를 누르면 화면은 그대로 두고 시간만 멈춰요.', '오른쪽 톱니바퀴는 메뉴(모드 바꾸기, 종료)예요.']],
-  ['#g-graph', '내 돈의 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 멈춘 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.', '위 예시 그래프의 흰 점에 마우스를 올려 보세요.']],
+  ['#g-graph', '내 자산 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 멈춘 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.', '위 예시 그래프의 흰 점에 마우스를 올려 보세요.']],
   ['#g-mix', '현재 자산 구성', ['내 돈이 지금 어디에 얼마나 있는지 보여줘요.']],
   ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
   ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요.', '카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
-  [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '평소엔 빠르게 흘러가도, 이때는 시간이 멈춘 채로 천천히 고를 수 있어요.', '그대로 · 일부 팔기 · 전부 팔기 · 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
+  [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로, 일부 팔기, 전부 팔기, 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
 ];
 // 8단계(멈춤) 안내 그림: 실제 멈춤 창의 머리줄과 네 버튼을 작게 보여줌
 const PAUSE_MINI = `<div class="cb-mini"><div class="cm-h"><b>잠깐, 멈춤!</b><span>n년차 n월 n주</span></div><div class="cm-b"><span>그대로</span><span>일부 팔기</span><span>전부 팔기</span><span>더 사기</span></div></div>`;
 // 가이드 3단계: 직접 해 볼 수 있게 예시 그래프를 잠깐 그림 (실제 기록 아님)
 function demoGraph(on) {
-  if (on && graphMode !== 'me') { graphMode = 'me'; renderGraph(); }
+  if (on && graphMode !== 'me') { graphMode = 'me'; renderGraph(); renderMix(); }
   const gg = $('#g-graph'), svg = $('#graph'), tip = $('#graph-tip');
   gg.classList.toggle('guide-up', on);
   if (!on) { tip.hidden = true; renderGraph(); return; }
@@ -809,10 +843,13 @@ function drawGuide() {
     bx = Math.min(Math.max(x + 19, 20), 1280 - 510); by = below ? y + h + 24 : y - 200;
   } else { x = 640; y = 410; w = 0; h = 0; bx = (1280 - 560) / 2; by = 230; }   // 가리킬 곳 없는 단계: 화면 가운데
   hole.classList.toggle('none', !sel);
+  box.classList.toggle('hl', !sel);   // 가운데 단계(멈춤): 안내 창에 노란 테두리
   Object.assign(hole.style, { left: x - 6 + 'px', top: y - 6 + 'px', width: w + 12 + 'px', height: h + 12 + 'px' });
   Object.assign(box.style, { left: bx + 'px', top: by + 'px', width: sel ? '' : '560px' });   // 가운데 단계는 조금 넓게
   ar.hidden = !sel; ar.className = 'coach-arrow ' + (below ? 'up' : 'down');
-  Object.assign(ar.style, { left: bx + 30 + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
+  // 오른쪽 칸(오늘의 뉴스·주변의 이야기)을 가리킬 때는 화살표를 안내 창 오른쪽 끝으로 (왼쪽 자리의 거울 위치)
+  const arX = sel && x > bx + 30 ? bx + box.offsetWidth - 30 - 20 : bx + 30;
+  Object.assign(ar.style, { left: arX + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
   const last = guideK === GUIDE.length - 1;
   const btns = last && guideOnly
     ? `<button class="cb-main" id="cg-main">메인으로</button><button class="cb-next" id="cg-next">지금 시작 ▶</button>`
