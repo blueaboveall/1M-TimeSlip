@@ -43,6 +43,7 @@ async function boot() {
   DATA = { months, pauses, events };
   fit(); window.addEventListener('resize', fit);
   bindTitle();
+  restoreGame(store.get(SAVE_KEY));   // 새로고침: 하던 게임(또는 결과 화면)으로 바로
   document.addEventListener('keydown', e => {
     if (!$('#coach').hidden) {   // 가이드: 엔터·→ = 다음, ← = 이전
       if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'ArrowRight') { const nx = $('#cg-next'); if (nx) { e.preventDefault(); nx.click(); } return; }
@@ -81,15 +82,56 @@ function segBind(sel, fn) {
   $$(sel + ' button').forEach(b => b.onclick = () => { if (b.disabled) return; $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); });
 }
 
+/* ---------- 새로고침해도 이어 하기: 게임 상태를 브라우저에 저장 ---------- */
+const SAVE_KEY = 'save', SAVE_VER = 1;
+const G_KEYS = ['i', 'mode', 'principle', 'invested', 'flows', 'history', 'log', 'notices', 'firstWarn', 'forced', 'riskMonthly', 'mixMonthly', 'pauseRecords', 'pendingMaturity', 'plan', 'valMonthly', 'flowMonthly'];
+let saveSig = '';
+function saveGame(done) {
+  if (!G) return;
+  const g = {}; G_KEYS.forEach(k => { g[k] = G[k]; });
+  g.s = Object.assign({}, G.s, { cash: G.s.cash }); g.cumFlow = G.cumFlow;
+  store.set(SAVE_KEY, { v: SAVE_VER, sc: G.sc, done: !!done, g, ui: { feedItems, newsMain, newsMore, newsSide, graphMode, principle, opt } });
+}
+function clearSave() { saveSig = ''; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+// 창(멈춤·계획·결산·카드 창·가이드)이 하나도 없는 '안전한 때'에만, 바뀐 게 있으면 저장. 창이 떠 있을 때 새로고침하면 그 직전 상태로 돌아가 같은 창이 다시 뜸
+function autoSave() {
+  if (!G || queue.length || drawer || !$('#ov-pause').hidden || !$('#ov-small').hidden || !$('#coach').hidden) return;
+  const sig = [G.sc, G.i, G.log.length, G.plan.sav, G.plan.fund, G.pauseRecords.length, graphMode, G.mode].join('|');
+  if (sig !== saveSig) { saveSig = sig; saveGame(false); }
+}
+function restoreGame(sv) {
+  if (!sv || sv.v !== SAVE_VER || !DATA.months[sv.sc]) return false;
+  try {
+    const u = sv.ui; principle = u.principle; Object.assign(opt, u.opt || {});
+    const g = new Game(DATA, sv.sc, { mode: sv.g.mode, principle });
+    G_KEYS.forEach(k => { if (k in sv.g) g[k] = sv.g[k]; });
+    const cash = sv.g.s.cash; Object.keys(sv.g.s).forEach(k => { if (k !== 'cash') g.s[k] = sv.g.s[k]; });
+    g.s.cash = cash; g.cumFlow = sv.g.cumFlow || {};   // 현금 넣을 때 쌓인 기록은 저장해 둔 것으로 되돌림
+    G = g;
+    if (sv.done) { finish(); return true; }
+    feedItems = u.feedItems || []; newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
+    guideOnly = false;
+    $('#drawer').hidden = true; $('#dock-cards').hidden = false;
+    ['#ov-pause', '#ov-menu', '#ov-small', '#ov-quit'].forEach(x => $(x).hidden = true);
+    show('scr-game');
+    $('#tl-cells').innerHTML = Array.from({ length: 10 }, () => '<span></span>').join('');
+    bindGame(); render(); syncTimeUI();
+    saveSig = [G.sc, G.i, G.log.length, G.plan.sav, G.plan.fund, G.pauseRecords.length, graphMode, G.mode].join('|');
+    run();
+    return true;
+  } catch (e) { console.warn('저장된 게임을 불러오지 못했어요', e); clearSave(); return false; }
+}
+
 let guideOnly = false;
 function startGame(forceGuide) {
+  clearSave();
   guideOnly = !!forceGuide;
   const sc = forcedSc || (opt.sc === 'random' ? 'S1' : opt.sc);   // 시제품은 S1만. 한 판 더는 forcedSc
   forcedSc = null;
   G = new Game(DATA, sc, { mode: opt.mode, principle });
   feedItems = []; newsMain = null; newsMore = []; newsSide = []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false;
   $('#drawer').hidden = true; $('#dock-cards').hidden = false;
-  ['#ov-pause', '#ov-menu', '#ov-small'].forEach(s => $(s).hidden = true);
+  ['#ov-pause', '#ov-menu', '#ov-small', '#ov-quit'].forEach(s => $(s).hidden = true);
   show('scr-game');
   $('#tl-cells').innerHTML = Array.from({ length: 10 }, () => '<span></span>').join('');
   bindGame();
@@ -98,7 +140,7 @@ function startGame(forceGuide) {
 }
 
 /* ---------- 시간 ---------- */
-function blocked() { return userStop || queue.length || !$('#ov-pause').hidden || !$('#ov-menu').hidden || !$('#ov-small').hidden || !$('#coach').hidden || drawer; }
+function blocked() { return userStop || queue.length || !$('#ov-pause').hidden || !$('#ov-menu').hidden || !$('#ov-quit').hidden || !$('#ov-small').hidden || !$('#coach').hidden || drawer; }
 let elapsed = 0, lastT = 0;
 function run() { running = true; elapsed = 0; lastT = performance.now(); clearInterval(timer); timer = setInterval(loop, 50); }
 function loop() {                    // 멈춘 동안은 시간이 쌓이지 않음 → 다시 가면 남은 시간부터
@@ -107,6 +149,7 @@ function loop() {                    // 멈춘 동안은 시간이 쌓이지 않
   const b = blocked();
   $('#g-timeline').classList.toggle('stopped', !!b);
   syncTimeUI();
+  autoSave();
   if (b) return;
   elapsed += dt;
   if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(); return; } step(); }
@@ -130,7 +173,8 @@ function toggleTime() {
   if (userStop || cardOpen()) { userStop = false; if (cardOpen()) closeDrawer(); }   // ▶(또는 스페이스바): 창을 닫고 다시 흐름
   else userStop = true;
   syncTimeUI();
-  $('#g-timeline').classList.toggle('stopped', blocked() ? true : false);
+  // 가이드 중에는 시간은 실제로 흐르지 않지만, Ⅱ/▶ 연습이 되게 회색빛은 일시정지 상태만 따름
+  $('#g-timeline').classList.toggle('stopped', !$('#coach').hidden ? userStop : !!blocked());
 }
 
 function step(first) {
@@ -812,7 +856,9 @@ function bindGame() {
   $('#btn-menu').onclick = () => { $('#ov-menu').hidden = false; $$('#menu-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === G.mode)); };
   $('#menu-resume').onclick = () => { $('#ov-menu').hidden = true; };
   segBind('#menu-mode', v => { G.mode = v; opt.mode = v; });
-  $('#menu-quit').onclick = () => { if (window.confirm('게임을 끝내고 처음 화면으로 갈까요? 이번 판 기록은 남지 않아요.')) { running = false; clearTimeout(timer); $('#ov-menu').hidden = true; show('scr-title'); } };
+  $('#menu-quit').onclick = () => { $('#ov-menu').hidden = true; $('#ov-quit').hidden = false; };   // 브라우저 확인창 대신 게임 안 확인 창
+  $('#quit-no').onclick = () => { $('#ov-quit').hidden = true; $('#ov-menu').hidden = false; };   // 취소 → PAUSE 메뉴로
+  $('#quit-yes').onclick = () => { $('#ov-quit').hidden = true; running = false; clearInterval(timer); clearSave(); show('scr-title'); };
 }
 
 /* ---------- 가이드 (B0-2) ---------- */
@@ -825,7 +871,7 @@ const GUIDE = [
   ['#g-mix', '현재 주식 구성', ["주식차트를 고르면 아래 칸이 '현재 주식 구성'으로 바뀌어요."], 'stkmix'],
   ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
-  ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요.', '카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
+  ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요. 카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
   [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로 / 일부 팔기 / 전부 팔기 / 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
 ];
 // 8단계(멈춤) 안내 그림: 실제 멈춤 창의 머리줄과 네 버튼을 작게 보여줌
@@ -886,7 +932,7 @@ function demoGraph(on, keep, raise) {
   svg.onmouseleave = () => { tip.hidden = true; };
 }
 let guideK = 0;
-function openGuide() { guideK = 0; const c = $('#coach'); c.classList.add('still'); c.hidden = false; drawGuide(); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('still'))); }
+function openGuide() { guideK = 0; userStop = false; syncTimeUI(); $('#g-timeline').classList.remove('stopped'); const c = $('#coach'); c.classList.add('still'); c.hidden = false; drawGuide(); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('still'))); }
 function drawGuide() {
   const [sel, t, body] = GUIDE[guideK];
   const stage = $('#stage').getBoundingClientRect(), k = stage.width / 1280;
@@ -929,12 +975,13 @@ function drawGuide() {
     else endGuide();
   };
 }
-function endGuide() { guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
+function endGuide() { userStop = false; syncTimeUI(); guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
 
 /* ---------- 끝 ---------- */
 function finish() {
   running = false; clearInterval(timer); $('#g-timeline').classList.remove('stopped');
   store.set('played', 1);
+  saveGame(true);   // 결과 화면에서 새로고침해도 결과 화면으로
   const R = analyze(G); window.__lastResult = R;
   renderResult(R); show('scr-result'); $('#scr-result').scrollTop = 0;
 }

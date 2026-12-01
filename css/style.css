@@ -472,3 +472,8 @@ input{font-family:inherit}
 .cb-prev{height:40px;border:3px solid var(--ink);background:#fff;font-size:14px;font-weight:900;padding:0 12px;margin-right:6px}
 .cb-prev:hover{background:var(--y)}
 .coach-arrow.toleft{border-left:0;border-top:10px solid transparent;border-bottom:10px solid transparent;border-right:14px solid var(--y)}
+/* 종료 확인 창 (브라우저 확인창 대신, PAUSE 메뉴와 같은 모양) */
+.menu.quit{width:470px}
+.menu.quit .q-t{margin:0;text-align:center;font-size:16px;font-weight:700;line-height:1.6}
+.menu.quit .q-b{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.mb.dark{background:var(--ink);color:#fff}

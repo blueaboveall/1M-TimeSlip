@@ -156,7 +156,7 @@ function renderResult(R) {
   centerEmoji($('#result .r-char'), T[0]);
   $('#r-save').onclick = () => savePNG(R);
   $('#r-again').onclick = () => openPrinciple(R);
-  $('#r-quit').onclick = () => show('scr-title');
+  $('#r-quit').onclick = () => { clearSave(); show('scr-title'); };
 }
 
 /* ---- 보고서 이미지 (PNG) ---- */
