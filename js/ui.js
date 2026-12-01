@@ -819,10 +819,10 @@ function bindGame() {
 const GUIDE = [
   ['#money', '내 돈', ['총자산은 가진 걸 모두 지금 값으로 더한 돈이에요.', '현금은 지금 바로 넣거나 살 때 쓸 수 있는 돈이에요.', '매달 월급이 들어오고 생활비가 빠져요.']],
   ['#g-timeline', '10년 타임라인', ['한 칸이 1년이에요. 한 달은 3초마다 저절로 지나가요.', 'Ⅱ(또는 스페이스바)를 누르면 화면은 그대로 두고 시간만 멈춰요.', '오른쪽 톱니바퀴는 메뉴(모드 바꾸기, 종료)예요.']],
-  ['#g-graph', '내 자산 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 시장이 크게 떨어지거나 큰 사건이 있었던 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.', '위 예시 그래프의 흰 점에 마우스를 올려 보세요.']],
+  ['#g-graph', '내 자산 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 시장이 크게 떨어지거나 큰 사건이 있었던 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.']],
+  ['#g-mix', '현재 자산 구성', ['내 돈이 지금 어디에 얼마나 있는지 보여줘요.']],
   ['#gtabs', '그래프 고르기', ['왼쪽 탭을 누르면 위 그래프가 바뀌어요.', '내 자산 / 종합주가지수 / 주식차트 / 금 중에서 골라 볼 수 있어요.'], 'stk'],
   ['#g-mix', '현재 주식 구성', ["주식차트를 고르면 아래 칸이 '현재 주식 구성'으로 바뀌어요."], 'stkmix'],
-  ['#g-mix', '현재 자산 구성', ['내 돈이 지금 어디에 얼마나 있는지 보여줘요.']],
   ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
   ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요.', '카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
@@ -832,7 +832,7 @@ const GUIDE = [
 const PAUSE_MINI = `<div class="cb-mini"><div class="cm-h"><b>잠깐, 멈춤!</b><span>n년차 n월 n주</span></div><div class="cm-b"><span>그대로</span><span>일부 팔기</span><span>전부 팔기</span><span>더 사기</span></div></div>`;
 // 가이드 3단계: 직접 해 볼 수 있게 예시 그래프를 잠깐 그림 (실제 기록 아님)
 // 가이드 단계별 그림: 'me' = 예시 자산 그래프, 'stk' = 주식차트 탭을 고른 모습, 'stkmix' = + 아래 칸 예시 주식 구성
-function guideDemo(kind) {
+function guideDemo(kind, raise) {
   if (kind === 'stk' || kind === 'stkmix') {
     demoGraph(false, true);
     graphMode = 'stk'; renderGTabs();
@@ -854,12 +854,12 @@ function guideDemo(kind) {
     return;
   }
   if (graphMode !== 'me') { graphMode = 'me'; renderGTabs(); }
-  renderMix(); demoGraph(kind === 'me');
+  renderMix(); demoGraph(kind === 'me', false, raise);
 }
-function demoGraph(on, keep) {
+function demoGraph(on, keep, raise) {
   if (!keep && graphMode !== 'me') { graphMode = 'me'; renderGraph(); renderMix(); }
   const gg = $('#g-graph'), svg = $('#graph'), tip = $('#graph-tip');
-  gg.classList.toggle('guide-up', on);
+  gg.classList.toggle('guide-up', !!(on && raise));   // 그래프 칸을 밝게 띄우는 건 그래프를 설명하는 단계에서만
   if (!on) { tip.hidden = true; renderGraph(); return; }
   const VW = svg.clientWidth || 800, VH = svg.clientHeight || 215;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
@@ -910,10 +910,12 @@ function drawGuide() {
   else Object.assign(ar.style, { left: arX + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
   const last = guideK === GUIDE.length - 1;
   const btns = last && guideOnly
-    ? `<button class="cb-main" id="cg-main">메인으로</button><button class="cb-next" id="cg-next">지금 시작 ▶</button>`
+    ? `<button class="cb-skip" id="cg-main">메인으로</button><button class="cb-next" id="cg-next">지금 시작 ▶</button>`
     : `<button class="cb-skip" id="cg-skip">건너뛰기</button><button class="cb-next" id="cg-next">${last ? '시작 ▶' : '다음 ▶'}</button>`;
   const prevBtn = guideK > 0 ? '<button class="cb-prev" id="cg-prev">◀ 이전</button>' : '';
-  guideDemo(sel === '#g-graph' ? 'me' : GUIDE[guideK][3] || null);
+  // 메인 그래프·아래 칸은 앞 단계에서 마지막으로 보여 준 모습을 다음 단계에서도 유지 (뒤로 가면 그때 모습으로)
+  let gk = null; for (let j = 0; j <= guideK; j++) { const [sj, , , dj] = GUIDE[j]; if (dj) gk = dj; else if (sj === '#g-graph') gk = 'me'; }
+  guideDemo(gk, sel === '#g-graph');
   box.innerHTML = `<div class="cb-h"><b>${t}</b><span>${guideK + 1} / ${GUIDE.length}</span></div>${sel ? '' : PAUSE_MINI}<div class="cb-t">${body.map(esc).join('<br>')}</div>
     <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}${btns.replace('<button class="cb-next"', prevBtn + '<button class="cb-next"')}</div>`;
   const pv = $('#cg-prev'); if (pv) pv.onclick = () => { guideK--; drawGuide(); };
