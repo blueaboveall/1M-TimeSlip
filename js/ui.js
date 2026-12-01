@@ -44,7 +44,11 @@ async function boot() {
   fit(); window.addEventListener('resize', fit);
   bindTitle();
   document.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !$('#coach').hidden) { const nx = $('#cg-next'); if (nx) { e.preventDefault(); nx.click(); } return; }   // 가이드: 엔터 = 다음
+    if (!$('#coach').hidden) {   // 가이드: 엔터·→ = 다음, ← = 이전
+      if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'ArrowRight') { const nx = $('#cg-next'); if (nx) { e.preventDefault(); nx.click(); } return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); if (guideK > 0) { guideK--; drawGuide(); } return; }
+      if (e.key === 'Escape') { e.preventDefault(); if (guideK < GUIDE.length - 1) { guideK = GUIDE.length - 1; drawGuide(); } return; }   // Esc = 마지막 단계(잠깐, 멈춤!)로
+    }
     if (e.code === 'Space' && $('#scr-game').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); toggleTime(); }
   });
 }
@@ -253,7 +257,7 @@ const STOCK_COL = ['#1f2328', '#2a5bd7', '#d33', '#2f9e44', '#8a5a00'];
 function idxName() { return G.step && G.step.ym < '2005-11' ? '종합주가지수' : '코스피'; }   // 이름 바뀐 날 2005-11-01
 function renderGTabs() {
   const box = $('#gtabs'); if (!box) return;
-  const nm = { me: '내자산흐름', idx: idxName(), stk: '주식차트', gold: '금' };
+  const nm = { me: '내 자산', idx: idxName(), stk: '주식차트', gold: '금' };
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
   const g = $('#g-graph'), scr = $('#scr-game');
@@ -520,26 +524,28 @@ function bindDrawer(H) {
   H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.err = null; redraw(); });
   H.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { d.asset = b.dataset.asset; d.prod = null; d.qty = 0; d.err = null; d.reason = -1; redraw(); });   // 멈춤 창: 주식 ↔ 지수 투자
   H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { const k = +b.dataset.why; d.reason = d.reason < 0 ? (k > 0 ? 0 : 4) : (d.reason + k + 5) % 5; if (d.err && d.err.f === 'why') d.err = null; redraw(); });
-  const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; };
+  const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; if (d.err && d.err.f === 'why' && d.memo.trim()) { d.err = null; const e = H.querySelector('.dw-lab .err'); if (e) e.remove(); } };
   const dx = H.querySelector('.dw-x'); if (dx) dx.onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
   H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? (d.tab ? Math.ceil(G.s.fund.units * G.fundPx) : Math.floor(G.s.cash / 10000) * 10000) : d.qty + +a; redraw(); });   // 팔 때는 가진 펀드 전부
   const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { const dg = amt.value.replace(/[^0-9]/g, ''); amt.value = dg ? '₩' + (+dg).toLocaleString('ko-KR') : ''; d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { qty.value = qty.value.replace(/[^0-9]/g, ''); d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
-    if (d.reason < 0) { d.err = { f: 'why', m: '이유를 골라 주세요.' }; redraw(); return; }
+    if (!whyOk(d.reason, d.memo)) { d.err = { f: 'why', m: '이유를 고르거나 메모를 적어 주세요.' }; redraw(); return; }
     const k = +b.dataset.cancel, w = whyNow();
     if (d.asset === '예금') G.depositCancel(k, w); else if (d.asset === '적금') G.savingsCancel(k, w); else G.bondSell(k, w);
     finishTrade();
   });
   const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
 }
-function whyNow() { return { reason: REASON_SETS[reasonSet(drawer.asset, drawer.tab)][drawer.reason], memo: drawer.memo.trim() }; }
+// 이유를 안 골라도 메모를 적었으면 '기타'로 기록 (메모가 곧 이유)
+function whyOk(reason, memo) { return reason >= 0 || memo.trim() !== ''; }
+function whyNow() { return { reason: drawer.reason < 0 ? '기타' : REASON_SETS[reasonSet(drawer.asset, drawer.tab)][drawer.reason], memo: drawer.memo.trim() }; }
 function doTrade() {
   const d = drawer, g = G, buy = d.tab === 0, w = whyNow(), q = d.qty;
   if (!q) { d.err = { f: 'qty', m: '숫자를 입력해 주세요.' }; drawDrawer(); return; }
   if ((d.asset === '주식' || d.asset === '빚투') && !d.prod) { d.err = { f: 'prod', m: '종목을 골라 주세요.' }; drawDrawer(); return; }
-  if (d.reason < 0) { d.err = { f: 'why', m: '이유를 골라 주세요.' }; drawDrawer(); return; }
+  if (!whyOk(d.reason, d.memo)) { d.err = { f: 'why', m: '이유를 고르거나 메모를 적어 주세요.' }; drawDrawer(); return; }
   let err;
   switch (d.asset) {
     case '예금': err = g.deposit(q, w); break;
@@ -649,13 +655,13 @@ function drawConfirm() {
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
     <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
-    <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 골라 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
+    <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 고르거나 메모를 적어 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
   $$('#pextra [data-w]').forEach(b => b.onclick = () => { const k = +b.dataset.w; c.reason = c.reason < 0 ? (k > 0 ? 0 : 4) : (c.reason + k + 5) % 5; c.err = false; drawConfirm(); });
-  $('#p-memo').oninput = e => { c.memo = e.target.value; };
+  $('#p-memo').oninput = e => { c.memo = e.target.value; if (c.err && c.memo.trim()) { c.err = false; const er = $('#pextra .dw-lab .err'); if (er) er.remove(); } };
   $('#p-ok').onclick = () => {
-    if (c.reason < 0) { c.err = true; drawConfirm(); return; }
-    const w = { reason: R[c.reason], memo: c.memo.trim() };
+    if (!whyOk(c.reason, c.memo)) { c.err = true; drawConfirm(); return; }
+    const w = { reason: c.reason < 0 ? '기타' : R[c.reason], memo: c.memo.trim() };
     if (hold) G.holdDecision(w); else sellAll(w);
     closePause();
   };
@@ -813,18 +819,45 @@ function bindGame() {
 const GUIDE = [
   ['#money', '내 돈', ['총자산은 가진 걸 모두 지금 값으로 더한 돈이에요.', '현금은 지금 바로 넣거나 살 때 쓸 수 있는 돈이에요.', '매달 월급이 들어오고 생활비가 빠져요.']],
   ['#g-timeline', '10년 타임라인', ['한 칸이 1년이에요. 한 달은 3초마다 저절로 지나가요.', 'Ⅱ(또는 스페이스바)를 누르면 화면은 그대로 두고 시간만 멈춰요.', '오른쪽 톱니바퀴는 메뉴(모드 바꾸기, 종료)예요.']],
-  ['#g-graph', '내 자산 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 멈춘 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.', '위 예시 그래프의 흰 점에 마우스를 올려 보세요.']],
+  ['#g-graph', '내 자산 흐름', ['실선은 총자산, 점선은 넣은 돈(처음 100만원 + 매달 남은 월급)이에요.', '흰 점은 시장이 크게 떨어지거나 큰 사건이 있었던 곳이에요.', '선 위에 마우스를 올리면 그때 뉴스가 보여요.', '위 예시 그래프의 흰 점에 마우스를 올려 보세요.']],
+  ['#gtabs', '그래프 고르기', ['왼쪽 탭을 누르면 위 그래프가 바뀌어요.', '내 자산 / 종합주가지수 / 주식차트 / 금 중에서 골라 볼 수 있어요.'], 'stk'],
+  ['#g-mix', '현재 주식 구성', ["주식차트를 고르면 아래 칸이 '현재 주식 구성'으로 바뀌어요."], 'stkmix'],
   ['#g-mix', '현재 자산 구성', ['내 돈이 지금 어디에 얼마나 있는지 보여줘요.']],
   ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
   ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요.', '카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
-  [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로, 일부 팔기, 전부 팔기, 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
+  [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로 / 일부 팔기 / 전부 팔기 / 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
 ];
 // 8단계(멈춤) 안내 그림: 실제 멈춤 창의 머리줄과 네 버튼을 작게 보여줌
 const PAUSE_MINI = `<div class="cb-mini"><div class="cm-h"><b>잠깐, 멈춤!</b><span>n년차 n월 n주</span></div><div class="cm-b"><span>그대로</span><span>일부 팔기</span><span>전부 팔기</span><span>더 사기</span></div></div>`;
 // 가이드 3단계: 직접 해 볼 수 있게 예시 그래프를 잠깐 그림 (실제 기록 아님)
-function demoGraph(on) {
-  if (on && graphMode !== 'me') { graphMode = 'me'; renderGraph(); renderMix(); }
+// 가이드 단계별 그림: 'me' = 예시 자산 그래프, 'stk' = 주식차트 탭을 고른 모습, 'stkmix' = + 아래 칸 예시 주식 구성
+function guideDemo(kind) {
+  if (kind === 'stk' || kind === 'stkmix') {
+    demoGraph(false, true);
+    graphMode = 'stk'; renderGTabs();
+    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
+    const svg = $('#graph'), VW = svg.clientWidth || 800, VH = svg.clientHeight || 215;
+    svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`); svg.onmousemove = null;
+    const X0 = 50, X1 = VW - 110, Y0 = 18, Y1 = VH - 34, X = i => X0 + (X1 - X0) * i / 11, Y = r => Y1 - (Y1 - Y0) * (Math.log10(r) + 0.35) / 0.8;
+    const a = [1, 1.05, 1.12, 1.08, 1.2, 1.32, 1.28, 1.4, 1.52, 1.47, 1.6, 1.72], b = [1, .97, .93, .96, .9, .88, .92, .95, .9, .93, .99, 1.04];
+    const P = v => v.map((r, i) => `${X(i).toFixed(1)},${Y(r).toFixed(1)}`).join(' ');
+    svg.innerHTML = [0.5, 1, 2].map(g => `<line x1="${X0}" y1="${Y(g)}" x2="${X1}" y2="${Y(g)}" stroke="${g === 1 ? '#8a94a0' : '#dde2e8'}" ${g === 1 ? 'stroke-dasharray="6 4"' : ''}/><text x="${X0 - 6}" y="${Y(g) + 4}" font-size="11" text-anchor="end" fill="#6b7480">×${g}</text>`).join('') +
+      `<polyline points="${P(a)}" fill="none" stroke="${STOCK_COL[0]}" stroke-width="3"/><polyline points="${P(b)}" fill="none" stroke="${STOCK_COL[1]}" stroke-width="3"/>` +
+      `<line x1="${X0}" y1="${Y1}" x2="${X1}" y2="${Y1}" stroke="#1f2328" stroke-width="3"/>`;
+    if (kind === 'stkmix') {   // 아래 칸: 예시 주식 구성
+      $('#g-mix strong').textContent = '현재 주식 구성';
+      const ex = [[G.stockNames[0], 60, STOCK_COL[0]], [G.stockNames[1], 40, STOCK_COL[1]]];
+      $('#mixbar').innerHTML = ex.map(([, p, c]) => `<span style="flex:${p};background:${c}"></span>`).join('');
+      $('#mixlg').innerHTML = ex.map(([n, p, c]) => `<span><i style="background:${c}"></i>${n} ${p}%</span>`).join('');
+    } else renderMix();
+    return;
+  }
+  if (graphMode !== 'me') { graphMode = 'me'; renderGTabs(); }
+  renderMix(); demoGraph(kind === 'me');
+}
+function demoGraph(on, keep) {
+  if (!keep && graphMode !== 'me') { graphMode = 'me'; renderGraph(); renderMix(); }
   const gg = $('#g-graph'), svg = $('#graph'), tip = $('#graph-tip');
   gg.classList.toggle('guide-up', on);
   if (!on) { tip.hidden = true; renderGraph(); return; }
@@ -864,33 +897,37 @@ function drawGuide() {
     x = (r.left - stage.left) / k; y = (r.top - stage.top) / k; w = r.width / k; h = r.height / k;
     below = y + h + 200 < 820;
     bx = Math.min(Math.max(x + 19, 20), 1280 - 510); by = below ? y + h + 24 : y - 200;
+    if (sel === '#gtabs') { below = null; bx = x + w + 24; by = y + h - 190; }   // 왼쪽 탭: 안내 창은 탭 오른쪽 아래(위쪽 그래프가 보이게)
   } else { x = 640; y = 410; w = 0; h = 0; bx = (1280 - 560) / 2; by = 230; }   // 가리킬 곳 없는 단계: 화면 가운데
   hole.classList.toggle('none', !sel);
   box.classList.toggle('hl', !sel);   // 가운데 단계(멈춤): 안내 창에 노란 테두리
   Object.assign(hole.style, { left: x - 6 + 'px', top: y - 6 + 'px', width: w + 12 + 'px', height: h + 12 + 'px' });
   Object.assign(box.style, { left: bx + 'px', top: by + 'px', width: sel ? '' : '560px' });   // 가운데 단계는 조금 넓게
-  ar.hidden = !sel; ar.className = 'coach-arrow ' + (below ? 'up' : 'down');
+  ar.hidden = !sel; ar.className = 'coach-arrow ' + (below === null ? 'toleft' : below ? 'up' : 'down');
   // 오른쪽 칸(오늘의 뉴스·주변의 이야기)을 가리킬 때는 화살표를 안내 창 오른쪽 끝으로 (왼쪽 자리의 거울 위치)
   const arX = sel && x > bx + 30 ? bx + box.offsetWidth - 30 - 20 : bx + 30;
-  Object.assign(ar.style, { left: arX + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
+  if (below === null) Object.assign(ar.style, { left: bx - 16 + 'px', top: by + box.offsetHeight / 2 - 10 + 'px' });   // 왼쪽을 가리키는 화살표
+  else Object.assign(ar.style, { left: arX + 'px', top: (below ? by - 14 : by + box.offsetHeight) + 'px' });
   const last = guideK === GUIDE.length - 1;
   const btns = last && guideOnly
     ? `<button class="cb-main" id="cg-main">메인으로</button><button class="cb-next" id="cg-next">지금 시작 ▶</button>`
     : `<button class="cb-skip" id="cg-skip">건너뛰기</button><button class="cb-next" id="cg-next">${last ? '시작 ▶' : '다음 ▶'}</button>`;
-  demoGraph(sel === '#g-graph');
+  const prevBtn = guideK > 0 ? '<button class="cb-prev" id="cg-prev">◀ 이전</button>' : '';
+  guideDemo(sel === '#g-graph' ? 'me' : GUIDE[guideK][3] || null);
   box.innerHTML = `<div class="cb-h"><b>${t}</b><span>${guideK + 1} / ${GUIDE.length}</span></div>${sel ? '' : PAUSE_MINI}<div class="cb-t">${body.map(esc).join('<br>')}</div>
-    <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}${btns}</div>`;
-  if (!below) ar.style.top = by + box.offsetHeight + 'px';
+    <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}${btns.replace('<button class="cb-next"', prevBtn + '<button class="cb-next"')}</div>`;
+  const pv = $('#cg-prev'); if (pv) pv.onclick = () => { guideK--; drawGuide(); };
+  if (below === false) ar.style.top = by + box.offsetHeight + 'px';
   if (!sel) box.style.top = (820 - box.offsetHeight) / 2 + 'px';
-  const sk = $('#cg-skip'); if (sk) sk.onclick = () => { if (guideOnly) { guideK = GUIDE.length - 1; drawGuide(); } else endGuide(); };
-  const mn = $('#cg-main'); if (mn) mn.onclick = () => { demoGraph(false); $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-title'); };
+  const sk = $('#cg-skip'); if (sk) sk.onclick = () => { if (guideK < GUIDE.length - 1) { guideK = GUIDE.length - 1; drawGuide(); } else endGuide(); };   // 건너뛰기 = 마지막 단계(잠깐, 멈춤!)로. 마지막 단계에서는 바로 시작
+  const mn = $('#cg-main'); if (mn) mn.onclick = () => { guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-title'); };
   $('#cg-next').onclick = () => {
     if (!last) { guideK++; drawGuide(); return; }
-    if (guideOnly) { demoGraph(false); $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-option'); }   // 지금 시작 → 시나리오·모드 고르기
+    if (guideOnly) { guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-option'); }   // 지금 시작 → 시나리오·모드 고르기
     else endGuide();
   };
 }
-function endGuide() { demoGraph(false); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
+function endGuide() { guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
 
 /* ---------- 끝 ---------- */
 function finish() {

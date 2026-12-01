@@ -3,8 +3,8 @@
 'use strict';
 
 const TYPES = {
-  safe:  { p: ['🐢', '꾸준한 저축가', '적금·예금·국채를 정해 두고 그대로 가는 사람이에요.'], r: ['🏃', '피난형 투자자', '무서운 뉴스가 뜨면 현금·예금으로 피하는 사람이에요.'] },
-  mid:   { p: ['🧺', '균형 설계자', '채권·금·지수 투자를 섞어 두고 가끔만 손보는 사람이에요.'], r: ['🔄', '갈대형 투자자', '이것저것 옮겨 다니지만 결국 제자리로 오는 사람이에요.'] },
+  safe:  { p: ['🐢', '꾸준한 저축가', '적금 / 예금 / 국채를 정해 두고 그대로 가는 사람이에요.'], r: ['🏃', '피난형 투자자', '무서운 뉴스가 뜨면 현금 / 예금으로 피하는 사람이에요.'] },
+  mid:   { p: ['🧺', '균형 설계자', '채권 / 금 / 지수 투자를 섞어 두고 가끔만 손보는 사람이에요.'], r: ['🔄', '갈대형 투자자', '이것저것 옮겨 다니지만 결국 제자리로 오는 사람이에요.'] },
   risky: { p: ['🌳', '뚝심 장기투자자', '주식을 사서 폭락에도 버티는 사람이에요.'], r: ['🔥', '불나방 추격자', '오를 때 사고 떨어질 때 파는 사람이에요.'] },
 };
 const BADGES = { 현금: '💵 현금', 예금: '🏦 예금', 적금: '🐢 적금', 채권: '📜 채권', 금: '🪙 금', '지수 투자': '📊 지수 투자', 주식: '📈 주식', '빚투·레버리지': '🚀 레버리지' };
@@ -49,7 +49,8 @@ function analyze(g) {
     const idx = g.sc === 'S1' && M[r.mi].ym < '2005-11' ? '종합주가지수' : '코스피';   // 2005-11-01 이름 바뀜
     const when = `${g.realYear(r.mi)}년 ${r.mi % 12 + 1}월 ${idx} ${pct < 0 ? '−' : '+'}${Math.abs(pct).toFixed(0)}%`;
     const tail = { calm: `당신의 돈은 대부분 ${topNow}에 있어 흔들리지 않았어요`, hold: '당신은 팔지 않고 그대로 두었어요', buy: '당신은 더 샀어요', escape: '당신은 팔고 빠져나왔어요', forced: '빚투로 버티다 반대매매를 당했어요' }[kind];
-    moment = { r, kind, icon: MOMENT[kind][0], name: MOMENT[kind][1], text: `${when}, ${tail}`, year: Math.floor(r.mi / 12), memo: r.memo, pct };
+    const desc = { calm: `돈이 대부분 ${topNow}에 있어 하락에 흔들리지 않았어요.`, hold: '떨어져도 팔지 않고 그대로 두었어요.', buy: '떨어졌을 때 오히려 더 샀어요.', escape: '떨어지자 팔고 빠져나왔어요.', forced: '빚투로 버티다 강제로 팔렸어요(반대매매).' }[kind];   // 일기장 노란 카드의 짧은 설명
+    moment = { r, kind, icon: MOMENT[kind][0], name: MOMENT[kind][1], text: `${when}, ${tail}`, desc, year: Math.floor(r.mi / 12), memo: r.memo, pct };
   }
   // 10년 일기장
   const diary = [];
@@ -66,11 +67,13 @@ function analyze(g) {
     }
     const trades = g.log.filter(l => inY(l) && !l.auto && l.act !== '그대로').sort((a, b) => (b.amt || 0) - (a.amt || 0));
     const holds = g.log.filter(l => inY(l) && l.act === '그대로');
-    let me = '거래 없음';
-    if (trades.length) { const t = trades[0]; me = `${t.asset}${t.name ? ' ' + t.name : ''} ${t.act} · "${t.reason}"`; }
-    else if (holds.length) me = `그대로 · "${holds[0].reason}"`;
+    const why = l => l.reason === '기타' && l.memo ? l.memo : l.reason;   // 메모만 쓴 경우는 메모가 이유
+    let did = '거래 없음', reason = '';
+    if (trades.length) { const t = trades[0]; did = `${t.asset}${t.name ? ' ' + t.name : ''} ${t.act}`; reason = why(t); }
+    else if (holds.length) { did = '그대로'; reason = why(holds[0]); }
+    const me = reason ? `${did} / "${reason}"` : did;
     const endH = [...g.history].reverse().find(h => h.mi <= y * 12 + 11);
-    diary.push({ y, year: g.realYear(y * 12), ev, me, end: endH ? endH.total : 0 });
+    diary.push({ y, year: g.realYear(y * 12), ev, me, did, reason, end: endH ? endH.total : 0 });
   }
   if (moment) diary[moment.year].ev = `지수 최고점보다 ${Math.abs(moment.pct).toFixed(0)}% 하락`;
   // 같은 10년, 다른 선택 (물가 반영) — 같은 돈을 매달 넣었을 때 🔧
@@ -88,7 +91,7 @@ function analyze(g) {
   });
   // 원칙 화면용
   const buys = g.log.filter(l => !l.auto && /사기/.test(l.act) && (l.asset === '주식' || l.asset === '빚투'));
-  const rc = {}; buys.forEach(b => { rc[b.reason] = (rc[b.reason] || 0) + 1; });
+  const rc = {}; buys.forEach(b => { if (b.reason !== '기타') rc[b.reason] = (rc[b.reason] || 0) + 1; });   // 메모만 쓴 '기타'는 1위 이유에서 뺌
   const topReason = Object.entries(rc).sort((a, b) => b[1] - a[1])[0];
   const maxLoan = g.log.filter(l => l.asset === '빚투' && l.act === '빌려서 사기').reduce((a, l) => Math.max(a, l.amt - l.own), 0);
   return { g, final, realFinal, realIn, win: realFinal > realIn, risk, zone, style, type, badge, top, moment, diary, sims, topReason: topReason ? topReason[0] : null, maxLoan, startY: g.start, endY: g.end };
@@ -135,7 +138,7 @@ function renderResult(R) {
     <div class="r-top">
       <div class="card r-me">
         <div class="r-head"><div class="r-char"><span>${T[0]}</span></div><div class="r-type">${T[1]}</div></div>
-        <div class="r-badge">주력 자산 · ${R.badge}</div>
+        <div class="r-badge">주력 자산 <span class="sep">|</span> ${R.badge}</div>
         <div class="r-desc">${T[2]}</div>
         <div class="r-nums"><div><div class="l">물가 반영 최종 자산</div><div class="v">${won(R.realFinal)}</div></div>
           <div><div class="l">물가를 이겼나</div><div class="v" style="color:${R.win ? 'var(--up)' : 'var(--down)'}">${R.win ? '이겼다' : '졌다'}</div></div></div>
@@ -145,8 +148,9 @@ function renderResult(R) {
     <div class="card r-diary"><h3>10년 일기장</h3>
       <div class="diary">${R.diary.map(d => {
         const key = M && M.year === d.y;
-        if (key) return `<div class="dcard key"><div class="y">${d.y + 1}년차 · ${d.year}</div><div>지수 ${M.pct < 0 ? '−' : '+'}${Math.abs(M.pct).toFixed(0)}%</div><div>나: ${M.icon} ${M.name}</div>${M.memo ? `<div>"${esc(M.memo)}"</div>` : ''}<span class="star">★ 결정적 순간</span></div>`;
-        return `<div class="dcard"><div class="y">${d.y + 1}년차 · ${d.year}</div><div class="e">${esc(d.ev)}</div><div class="me">나: ${esc(d.me)}</div><div class="end">연말 ${won(d.end)}</div></div>`;
+        const tag = (lb, v, cls = '') => `<div class="dl ${cls}"><span class="lb">${lb}</span><span class="v">${v}</span></div>`;   // 작은 이름표 + 내용
+        if (key) return `<div class="dcard key"><div class="y">${d.y + 1}년차 (${d.year})</div><div>지수 ${M.pct < 0 ? '−' : '+'}${Math.abs(M.pct).toFixed(0)}%</div>${tag('그때 나', `${M.icon} ${M.name}`)}<div class="mdesc">${esc(M.desc)}</div>${M.memo ? tag('메모', `"${esc(M.memo)}"`) : ''}<span class="star">★ 결정적 순간</span></div>`;
+        return `<div class="dcard"><div class="y">${d.y + 1}년차 (${d.year})</div><div class="e">${esc(d.ev)}</div>${tag('한 일', esc(d.did))}${d.reason ? tag('이유', `"${esc(d.reason)}"`) : ''}<div class="end">연말 ${won(d.end)}</div></div>`;
       }).join('')}</div></div>
     <div class="r-acts"><button id="r-save">보고서 저장</button><button class="dark" id="r-again">한 판 더 ▶</button><button id="r-quit">종료</button></div>`;
   centerEmoji($('#result .r-char'), T[0]);
@@ -156,20 +160,30 @@ function renderResult(R) {
 }
 
 /* ---- 보고서 이미지 (PNG) ---- */
-function savePNG(R) {
-  const W = 1080, H = R.moment ? 1340 : 1180, c = document.createElement('canvas'); c.width = W; c.height = H;
+const REPORT_PRINCIPLE = true;   // 두 번째 판(원칙 모드) 보고서에 '나의 원칙' 상자 (12/01 확정)
+async function savePNG(R) {
+  try { await Promise.all(['400 20px', '700 20px', '900 20px'].map(f => document.fonts.load(`${f} 'Noto Sans KR'`))); } catch (e) {}   // 글꼴을 다 받은 뒤 그려야 굵기가 맞게 나옴
+  const P = REPORT_PRINCIPLE && R.g.principle;
+  let PL = [];
+  // 직접 쓴 한 줄도 ④로, ①~③과 같은 글씨
+  if (P) { const save = principle; principle = P; PL = [principleLine(1), principleLine(2), principleLine(3), P.memo ? `④ ${P.memo}` : ''].filter(Boolean); principle = save; }
+  const PH = P ? 100 + PL.length * 34 + 30 : 0;   // 원칙 상자 높이 = 제목 + 줄 수 (+ 아래 여백 30)
+  const TOP = 44;   // 맨 위 가운데 '100만원 타임슬립' 줄만큼 아래로 내림
+  const W = 1080, H = (R.moment ? 1340 : 1180) + PH, c = document.createElement('canvas'); c.width = W; c.height = H + TOP;
   const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px 'Noto Sans KR', sans-serif`;
-  x.fillStyle = '#dfe8f3'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#dfe8f3'; x.fillRect(0, 0, W, H + TOP);
   const box = (bx, by, bw, bh, fill = '#fff') => { x.fillStyle = '#1f2328'; x.fillRect(bx + 6, by + 6, bw, bh); x.fillStyle = fill; x.fillRect(bx, by, bw, bh); x.lineWidth = 4; x.strokeStyle = '#1f2328'; x.strokeRect(bx, by, bw, bh); };
   const txt = (t, tx, ty, f, col = '#1f2328', al = 'left') => { x.font = f; x.fillStyle = col; x.textAlign = al; x.fillText(t, tx, ty); };
   const wrap = (t, tx, ty, maxW, lh, f) => { x.font = f; x.fillStyle = '#1f2328'; x.textAlign = 'left'; let line = ''; for (const ch of t) { if (x.measureText(line + ch).width > maxW) { x.fillText(line, tx, ty); ty += lh; line = ch; } else line += ch; } x.fillText(line, tx, ty); return ty; };
-  // 제목 + 그 아래(상자 밖) 몇 년이었는지
-  txt('100만원 타임슬립 · 나의 10년 보고서', 60, 80, F(900, 34));
-  txt(`당신의 10년은 ${R.startY}~${R.endY}년이었어요 · ${SC_NAME[R.g.sc]}`, 60, 124, F(700, 22));
+  // 맨 위 가운데: 게임 이름 / 그 아래 왼쪽: 보고서 제목 + (상자 밖) 몇 년이었는지
+  txt('100만원 타임슬립', W / 2, 58, F(900, 28), '#1f2328', 'center');
+  x.translate(0, TOP);
+  txt('나의 10년 보고서', 60, 80, F(900, 34));
+  txt(`당신의 10년은 ${R.startY}~${R.endY}년이었어요 | ${SC_NAME[R.g.sc]}`, 60, 124, F(700, 22));
   // 유형
   box(60, 154, 960, 200);
   txt(`${R.type[0]} ${R.type[1]}`, 90, 225, F(900, 50));
-  txt(`주력 자산 · ${R.badge}`, 90, 278, F(700, 24));
+  txt(`주력 자산 | ${R.badge}`, 90, 278, F(700, 24));
   txt(R.type[2], 90, 322, F(400, 22));
   // 숫자: 이름과 값을 한 줄에
   box(60, 384, 960, 150);
@@ -178,11 +192,16 @@ function savePNG(R) {
   nums.forEach(([l, v], k) => { const bx = 90 + (k % 2) * 470, by = 430 + Math.floor(k / 2) * 60; txt(l, bx, by, F(700, 19), '#4b535d'); txt(v, bx + 420, by, F(900, 28), k === 3 ? (R.win ? '#b71c1c' : '#1565c0') : '#1f2328', 'right'); });
   x.textBaseline = 'alphabetic';
   let y = 564;
-  if (R.moment) { box(60, y, 960, 130, '#fff6cc'); txt(`★ 결정적 순간 · ${R.moment.icon} ${R.moment.name}`, 90, y + 45, F(900, 26)); wrap(R.moment.text + (R.moment.memo ? ` · "${R.moment.memo}"` : ''), 90, y + 90, 900, 30, F(400, 21)); y += 160; }
+  if (R.moment) { box(60, y, 960, 130, '#fff6cc'); txt(`★ 결정적 순간 | ${R.moment.icon} ${R.moment.name}`, 90, y + 45, F(900, 26)); wrap(R.moment.text + (R.moment.memo ? ` / "${R.moment.memo}"` : ''), 90, y + 90, 900, 30, F(400, 21)); y += 160; }
+  if (P) {   // 이번 판에 세운 원칙
+    box(60, y, 960, PH - 30, '#ffd84a'); txt('나의 원칙', 90, y + 45, F(900, 26));
+    PL.forEach((l, k) => txt(l, 90, y + 90 + k * 34, F(700, 21)));
+    y += PH;
+  }
   // 같은 10년, 다른 선택 (물가 반영)
   const gh = H - y - 60; box(60, y, 960, gh);
   txt('같은 10년, 다른 선택', 90, y + 50, F(900, 26));
-  txt('같은 돈을 매달 넣었을 때 · 1년차 1월 돈 가치로 계산', 90, y + 84, F(400, 18), '#4b535d');
+  txt('같은 돈을 매달 넣었을 때 | 1년차 1월 돈 가치로 계산', 90, y + 84, F(400, 18), '#4b535d');
   const col = { 나: '#1f2328', '예금만': '#1565c0', '지수 투자만': '#c58a00', '현금만': '#8a94a0' }, keys = Object.keys(R.sims);
   const mx = Math.max(...keys.flatMap(k => R.sims[k])) * 1.08;
   const X0 = 150, X1 = 800, Y0 = y + 120, Y1 = y + gh - 70;
@@ -203,7 +222,7 @@ function savePNG(R) {
 }
 
 /* ---- 원칙 화면 ---- */
-const P_Q1 = ['뉴스·공시 확인하고', '친구 얘기 듣고', '많이 올랐을 때', '많이 내렸을 때', '주식은 안 산다'];
+const P_Q1 = ['뉴스, 공시 확인하고', '친구 얘기 듣고', '많이 올랐을 때', '많이 내렸을 때', '주식은 안 산다'];
 const P_ACT_BTN = ['그대로', '일부 팔기', '전부 팔기', '더 사기'];
 const P_LV = ['−10%', '−20%', '−30%'], P_ACT = ['그대로 둔다', '일부 판다', '전부 판다', '더 산다'], P_Q3 = ['안 한다', '총자산의 10%까지만', '정하지 않는다'];
 let pDraft = null;
@@ -222,7 +241,7 @@ function pickNextSc(cur) {
 function openPrinciple(R) {
   if (!R.nextSc) R.nextSc = pickNextSc(R.g.sc);
   const same = R.nextSc === R.g.sc;
-  const chip = same ? `다음 판 · 같은 10년 (${R.g.sc} ${SC_NAME[R.g.sc]}) · 빠른 모드` : '다음 판 · 다른 10년 · 빠른 모드';
+  const chip = same ? `다음 판 | 같은 10년 (${R.g.sc} ${SC_NAME[R.g.sc]}) | 빠른 모드` : '다음 판 | 다른 10년 | 빠른 모드';
   pDraft = principle ? Object.assign({}, principle) : { q1: 0, lv: 1, act: 0, q3: 0, memo: '' };
   const draw = () => {
     const sel = (arr, key) => arr.map((t, k) => `<button class="${pDraft[key] === k ? 'on' : ''}" data-k="${key}" data-v="${k}">${t}</button>`).join('');
@@ -231,10 +250,10 @@ function openPrinciple(R) {
     const m = R.moment;
     $('#principle').innerHTML = `
       <div class="bar"><h1>다음 판, 나는 이렇게 할래</h1><span class="chip">${chip}</span></div>
-      <div class="card q"><div class="no">1</div><div><div class="qt">주식은 무엇을 보고 살까?</div><span class="past">지난 판의 나 · 산 이유 1위 "${esc(R.topReason || '주식을 사지 않음')}"</span></div><div class="opts"><div class="row">${sel(P_Q1, 'q1')}</div></div></div>
-      <div class="card q"><div class="no">2</div><div><div class="qt">가진 주식이 떨어지면?</div><span class="past">지난 판의 나 · ${m ? esc(m.text.split(',')[0]) + '일 때 "' + m.name + '"' : '하락 멈춤 기록 없음'}</span></div>
+      <div class="card q"><div class="no">1</div><div><div class="qt">주식은 무엇을 보고 살까?</div><span class="past">지난 판의 나 | 산 이유 1위 "${esc(R.topReason || '주식을 사지 않음')}"</span></div><div class="opts"><div class="row">${sel(P_Q1, 'q1')}</div></div></div>
+      <div class="card q"><div class="no">2</div><div><div class="qt">가진 주식이 떨어지면?</div><span class="past">지난 판의 나 | ${m ? esc(m.text.split(',')[0]) + '일 때 "' + m.name + '"' : '하락 멈춤 기록 없음'}</span></div>
         <div class="opts"><div class="row"><span class="k">얼마나</span>${sel(P_LV, 'lv')}</div><div class="row"><span class="k">그러면</span>${sel(P_ACT_BTN, 'act')}</div></div></div>
-      <div class="card q"><div class="no">3</div><div><div class="qt">빚투는?</div><span class="past">지난 판의 나 · 가장 많이 빌린 돈 ${won(R.maxLoan)}</span></div><div class="opts"><div class="row">${sel(P_Q3, 'q3')}</div></div></div>
+      <div class="card q"><div class="no">3</div><div><div class="qt">빚투는?</div><span class="past">지난 판의 나 | 가장 많이 빌린 돈 ${won(R.maxLoan)}</span></div><div class="opts"><div class="row">${sel(P_Q3, 'q3')}</div></div></div>
       <div class="mine"><h3>나의 원칙</h3><div class="list">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
         <div class="acts"><button id="p-back">◀ 결과</button><button class="dark" id="p-start">이 원칙으로 시작 ▶</button></div>
         <input id="p-memo" maxlength="60" placeholder="한 줄 더 쓰고 싶으면 (선택)" value="${esc(pDraft.memo || '')}"></div>`;

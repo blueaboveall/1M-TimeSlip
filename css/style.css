@@ -457,3 +457,18 @@ input{font-family:inherit}
 .news-more,.feed-list,.hlist,.pm,.pm-news,.pm-box.f,.screen.scroll{overscroll-behavior:contain}
 /* 아직 이유를 안 고름: 글자는 다른 이유와 같게(검정) */
 .toast{white-space:pre-line;text-align:center}   /* 알림 안의 줄바꿈(\n)은 줄을 나눔: 적금 만기는 한 문장씩 두 줄 */
+/* 그래프 탭: 모두 가장 긴 이름(종합주가지수 6글자) 높이로 같게, 글자는 탭 가운데 */
+.gtabs button{height:92px;padding:0;display:flex;align-items:center;justify-content:center}
+/* 10년 일기장: '한 일' / '이유' 작은 이름표 + 내용 (각 한 줄, 넘치면 …) */
+.dcard .dl{display:flex;gap:6px;align-items:baseline;min-width:0}
+.dcard .dl .lb{flex:none;font-size:10.5px;font-weight:700;color:#5d6570;background:rgba(31,35,40,.08);padding:0 4px;line-height:16px}
+.dcard.key .dl .lb{background:rgba(31,35,40,.12)}
+.dcard .dl .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dcard{gap:3px}
+.dcard .dl{line-height:1.3}
+.dcard .dl .lb{line-height:15px}
+.dcard .mdesc{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.r-badge .sep{font-weight:400;margin:0 4px;opacity:.6}
+.cb-prev{height:40px;border:3px solid var(--ink);background:#fff;font-size:14px;font-weight:900;padding:0 12px;margin-right:6px}
+.cb-prev:hover{background:var(--y)}
+.coach-arrow.toleft{border-left:0;border-top:10px solid transparent;border-bottom:10px solid transparent;border-right:14px solid var(--y)}
