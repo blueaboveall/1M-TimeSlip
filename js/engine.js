@@ -248,7 +248,7 @@ class Game {
         const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * (12 - k) / 12, 0);
         const interest = gross * (1 - tax);
         this._with('적금', () => { s.cash += pr + interest; });
-        this.notices.push(`적금 만기! 원금 ₩${fmt(pr)} + 이자 ₩${fmt(interest)}(세후)가 현금으로 들어왔어요. 연 ${sv.rate}%였지만 받은 이자는 원금의 ${(interest / Math.max(pr, 1) * 100).toFixed(1)}%예요.`);
+        this.notices.push(`적금 만기! 원금 ₩${fmt(pr)} + 이자 ₩${fmt(interest)}(세후)가 현금으로 들어왔어요.\n연 ${sv.rate}%였지만 받은 이자는 원금의 ${(interest / Math.max(pr, 1) * 100).toFixed(1)}%예요.`);
         this.log.push({ i: this.i, mi: this.step.mi, asset: '적금', act: '만기', amt: pr + interest, auto: true });
       } else keepS.push(sv);
     });

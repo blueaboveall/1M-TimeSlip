@@ -1,7 +1,8 @@
 /* 피그마 와이어프레임 '안 2 · 타임라인 보드' 기준 */
 :root{--ink:#1f2328;--bg:#dfe8f3;--y:#ffd84a;--py:#fff6cc;--g:#b8c2cc;--g2:#c9d1db;--mut:#4b535d;--ph:#737a85;--red:#e53935;--up:#b71c1c;--down:#1565c0;--soft:#eef1f5;--pale:#f6f8fb}
 *{box-sizing:border-box}
-html,body{margin:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0}   /* 화면 전체가 끌려 움직이거나 튕기지 않게 (휴대폰·태블릿) */
 body{font-family:'Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums;overflow:hidden}
 button{font-family:inherit;color:var(--ink);cursor:pointer}
 button:disabled{cursor:not-allowed}
@@ -449,3 +450,7 @@ input{font-family:inherit}
 .span2 .hlist .hold button{margin-left:auto}
 /* 흰 칸(가진 것 목록) 글자 세로 가운데: 높이를 홀수(23px)로 해야 위아래 여백이 똑같아짐 */
 #drawer .span2 .hlist .hold{height:23px}
+/* 안쪽 스크롤 칸은 끝까지 가도 바깥 화면을 끌고 가지 않게 */
+.news-more,.feed-list,.hlist,.pm,.pm-news,.pm-box.f,.screen.scroll{overscroll-behavior:contain}
+/* 아직 이유를 안 고름: 글자는 다른 이유와 같게(검정) */
+.toast{white-space:pre-line;text-align:center}   /* 알림 안의 줄바꿈(\n)은 줄을 나눔: 적금 만기는 한 문장씩 두 줄 */

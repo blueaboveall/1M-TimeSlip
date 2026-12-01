@@ -18,6 +18,24 @@ let toastQ = [], toastBusy = false;
 let drawer = null;
 let queue = [];                    // 차례로 띄울 창 (만기 → 돈 계획 → 멈춤)
 
+/* ---------- 화면 고정: 핀치 줌·확대 단축키·화면 끌기(튕김) 막기 ---------- */
+(function lockViewport() {
+  const opt = { passive: false };
+  // 안쪽 스크롤 칸(뉴스·주변의 이야기·목록·결과 화면)에서만 손가락 스크롤 허용
+  const scrollable = el => {
+    for (; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault(); }, opt);   // 두 손가락 = 핀치 줌
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), opt));   // 사파리(아이패드·맥) 핀치
+  document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, opt);   // 노트북 터치패드 핀치(크롬·엣지)
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault(); });   // Ctrl/⌘ + − 0 확대·축소
+  // 두 번 톡 확대는 CSS(touch-action)로 막음. 여기서 막으면 +/− 버튼을 빨리 두 번 누를 때 두 번째가 안 눌려서
+})();
+
 /* ---------- 시작 ---------- */
 async function boot() {
   const get = f => fetch('data/' + f).then(r => r.json());
@@ -376,7 +394,7 @@ function reasonSet(asset, tab) {
   return tab ? 'sell' : 'buy';
 }
 function openDrawer(asset, tab, host, onDone, title, sw) {
-  drawer = { asset, tab: tab || 0, prod: null, qty: 0, reason: 0, memo: '', err: null, host: host || '#drawer', onDone: onDone || null, title, sw: sw || null };
+  drawer = { asset, tab: tab || 0, prod: null, qty: 0, reason: -1, memo: '', err: null, host: host || '#drawer', onDone: onDone || null, title, sw: sw || null };
   if (drawer.host === '#drawer') { $('#dock-cards').hidden = true; $('#drawer').hidden = false; }
   drawDrawer(); renderGraph();
 }
@@ -395,7 +413,7 @@ function qtyCol(label, unit) {
 }
 function whyCol() {
   const R = REASON_SETS[reasonSet(drawer.asset, drawer.tab)];
-  return `<div class="dw-lab">왜?</div><div class="why"><button class="b" data-why="-1" aria-label="이전 이유">◀</button><span class="r">${R[drawer.reason]}</span><button class="b" data-why="1" aria-label="다음 이유">▶</button></div>
+  return `<div class="dw-lab">왜?${errTag('why')}</div><div class="why"><button class="b" data-why="-1" aria-label="이전 이유">◀</button><span class="r ${drawer.reason < 0 ? 'none' : ''}">${drawer.reason < 0 ? '선택하기' : R[drawer.reason]}</span><button class="b" data-why="1" aria-label="다음 이유">▶</button></div>
   <input class="memo" id="dw-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(drawer.memo)}">`;
 }
 function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${Math.floor(mi / 12) + 1}년차 ${mi % 12 + 1}월`; }
@@ -494,11 +512,11 @@ function drawDrawer() {
 }
 function bindDrawer(H) {
   const d = drawer, redraw = () => drawDrawer();
-  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.err = null; d.reason = 0; redraw(); });
-  H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.reason = 0; redraw(); });
+  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.err = null; d.reason = -1; redraw(); });
+  H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.err = null; d.reason = -1; redraw(); });
   H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.err = null; redraw(); });
-  H.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { d.asset = b.dataset.asset; d.prod = null; d.qty = 0; d.err = null; d.reason = 0; redraw(); });   // 멈춤 창: 주식 ↔ 지수 투자
-  H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { d.reason = (d.reason + +b.dataset.why + 5) % 5; redraw(); });
+  H.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { d.asset = b.dataset.asset; d.prod = null; d.qty = 0; d.err = null; d.reason = -1; redraw(); });   // 멈춤 창: 주식 ↔ 지수 투자
+  H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { const k = +b.dataset.why; d.reason = d.reason < 0 ? (k > 0 ? 0 : 4) : (d.reason + k + 5) % 5; if (d.err && d.err.f === 'why') d.err = null; redraw(); });
   const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; };
   const dx = H.querySelector('.dw-x'); if (dx) dx.onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
   H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? (d.tab ? Math.ceil(G.s.fund.units * G.fundPx) : Math.floor(G.s.cash / 10000) * 10000) : d.qty + +a; redraw(); });   // 팔 때는 가진 펀드 전부
@@ -506,6 +524,7 @@ function bindDrawer(H) {
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
+    if (d.reason < 0) { d.err = { f: 'why', m: '이유를 골라 주세요.' }; redraw(); return; }
     const k = +b.dataset.cancel, w = whyNow();
     if (d.asset === '예금') G.depositCancel(k, w); else if (d.asset === '적금') G.savingsCancel(k, w); else G.bondSell(k, w);
     finishTrade();
@@ -517,6 +536,7 @@ function doTrade() {
   const d = drawer, g = G, buy = d.tab === 0, w = whyNow(), q = d.qty;
   if (!q) { d.err = { f: 'qty', m: '숫자를 입력해 주세요.' }; drawDrawer(); return; }
   if ((d.asset === '주식' || d.asset === '빚투') && !d.prod) { d.err = { f: 'prod', m: '종목을 골라 주세요.' }; drawDrawer(); return; }
+  if (d.reason < 0) { d.err = { f: 'why', m: '이유를 골라 주세요.' }; drawDrawer(); return; }
   let err;
   switch (d.asset) {
     case '예금': err = g.deposit(q, w); break;
@@ -537,7 +557,7 @@ function finishTrade() { const cb = drawer.onDone; closeDrawer(); if (cb) cb(tru
 let pauseCtx = null;
 function openPause(p) {
   const g = G, st = g.step;
-  pauseCtx = { p, i: g.i, mi: st.mi, riskBefore: g.riskScore(), decision: null, reason: 0, memo: '' };
+  pauseCtx = { p, i: g.i, mi: st.mi, riskBefore: g.riskScore(), decision: null, reason: -1, memo: '' };
   let lead, fromIdx;
   if (p.kind === 'drop') {
     const pct = (g.kospi / p.peak - 1) * 100;
@@ -599,7 +619,7 @@ function miniGraph(H) {
 function pauseAct(a) {
   const c = pauseCtx;
   if (drawer) { drawer = null; }
-  c.decision = a; c.reason = 0;
+  c.decision = a; c.reason = -1; c.err = false;
   drawPause();
   if (a === 'some' || a === 'buy') {
     $('#pextra').innerHTML = '<div class="drawer" id="pdrawer"></div>';
@@ -622,16 +642,16 @@ function drawConfirm() {
   const what = hold
     ? `<div class="cf-t">아무것도 팔거나 사지 않고 그대로 가요.</div>`
     : `<div class="cf-t">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
-       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' / ')}</div>
-       <div class="dw-info mut">빚투는 판 돈으로 빌린 돈부터 갚고, 주식은 거래세 0.3%가 빠져요.</div>`;
+       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' / ')}</div>`;
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
     <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
-    <div class="dw-c"><div class="dw-lab">왜?</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r">${R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
+    <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 골라 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
-  $$('#pextra [data-w]').forEach(b => b.onclick = () => { c.reason = (c.reason + +b.dataset.w + 5) % 5; drawConfirm(); });
+  $$('#pextra [data-w]').forEach(b => b.onclick = () => { const k = +b.dataset.w; c.reason = c.reason < 0 ? (k > 0 ? 0 : 4) : (c.reason + k + 5) % 5; c.err = false; drawConfirm(); });
   $('#p-memo').oninput = e => { c.memo = e.target.value; };
   $('#p-ok').onclick = () => {
+    if (c.reason < 0) { c.err = true; drawConfirm(); return; }
     const w = { reason: R[c.reason], memo: c.memo.trim() };
     if (hold) G.holdDecision(w); else sellAll(w);
     closePause();

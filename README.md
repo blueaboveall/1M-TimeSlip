@@ -79,6 +79,7 @@ js/report.js      10년 뒤 결과, 보고서, 내 원칙
 data/months.json  시나리오별 120개월 시세·금리·물가·월급·생활비
 data/pauses.json  멈춤 목록과 멈춘 달의 주별 종가
 data/events.json  뉴스·소문·공시·경보·친구 피드
+img/favicon-*.png 파비콘 (픽셀 코인, 16·32·64·192)
 data/README.md    데이터 파일 설명
 tools/            데이터 가공 스크립트 (events.py, prices.py, stages.py, weeks.py)
 .nojekyll         GitHub Pages가 파일을 그대로 쓰게 하는 설정
