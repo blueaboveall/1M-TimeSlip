@@ -46,7 +46,7 @@ function analyze(g) {
     else kind = 'hold';
     const mx = g.mixMonthly[r.mi] || g.mix();
     const topNow = Object.entries(mx).sort((a, b) => b[1] - a[1])[0][0];
-    const idx = g.sc === 'S1' && M[r.mi].ym < '2005-12' ? '종합주가지수' : '코스피';
+    const idx = g.sc === 'S1' && M[r.mi].ym < '2005-11' ? '종합주가지수' : '코스피';   // 2005-11-01 이름 바뀜
     const when = `${g.realYear(r.mi)}년 ${r.mi % 12 + 1}월 ${idx} ${pct < 0 ? '−' : '+'}${Math.abs(pct).toFixed(0)}%`;
     const tail = { calm: `당신의 돈은 대부분 ${topNow}에 있어 흔들리지 않았어요`, hold: '당신은 팔지 않고 그대로 두었어요', buy: '당신은 더 샀어요', escape: '당신은 팔고 빠져나왔어요', forced: '빚투로 버티다 반대매매를 당했어요' }[kind];
     moment = { r, kind, icon: MOMENT[kind][0], name: MOMENT[kind][1], text: `${when}, ${tail}`, year: Math.floor(r.mi / 12), memo: r.memo, pct };
@@ -214,7 +214,15 @@ function principleLine(n) {
   if (n === 3) return `③ 빚투는 ${P_Q3[p.q3]}.`;
   return p.memo ? `“${p.memo}”` : '';
 }
+// 한 판 더: 방금 한 시나리오를 뺀 나머지 중 열린 것에서 랜덤. 열린 게 없으면 같은 시나리오
+function pickNextSc(cur) {
+  const others = ['S1', 'S2', 'S3'].filter(s => s !== cur && OPEN_SC.includes(s));
+  return others.length ? others[Math.floor(Math.random() * others.length)] : cur;
+}
 function openPrinciple(R) {
+  if (!R.nextSc) R.nextSc = pickNextSc(R.g.sc);
+  const same = R.nextSc === R.g.sc;
+  const chip = same ? `다음 판 · 같은 10년 (${R.g.sc} ${SC_NAME[R.g.sc]}) · 빠른 모드` : '다음 판 · 다른 10년 · 빠른 모드';
   pDraft = principle ? Object.assign({}, principle) : { q1: 0, lv: 1, act: 0, q3: 0, memo: '' };
   const draw = () => {
     const sel = (arr, key) => arr.map((t, k) => `<button class="${pDraft[key] === k ? 'on' : ''}" data-k="${key}" data-v="${k}">${t}</button>`).join('');
@@ -222,7 +230,7 @@ function openPrinciple(R) {
     const lines = [principleLine(1), principleLine(2), principleLine(3)]; principle = save;
     const m = R.moment;
     $('#principle').innerHTML = `
-      <div class="bar"><h1>다음 판, 나는 이렇게 할래</h1><span class="chip">다음 판 · ${R.g.sc} ${SC_NAME[R.g.sc]} · 빠른 모드</span></div>
+      <div class="bar"><h1>다음 판, 나는 이렇게 할래</h1><span class="chip">${chip}</span></div>
       <div class="card q"><div class="no">1</div><div><div class="qt">주식은 무엇을 보고 살까?</div><span class="past">지난 판의 나 · 산 이유 1위 "${esc(R.topReason || '주식을 사지 않음')}"</span></div><div class="opts"><div class="row">${sel(P_Q1, 'q1')}</div></div></div>
       <div class="card q"><div class="no">2</div><div><div class="qt">가진 주식이 떨어지면?</div><span class="past">지난 판의 나 · ${m ? esc(m.text.split(',')[0]) + '일 때 "' + m.name + '"' : '하락 멈춤 기록 없음'}</span></div>
         <div class="opts"><div class="row"><span class="k">얼마나</span>${sel(P_LV, 'lv')}</div><div class="row"><span class="k">그러면</span>${sel(P_ACT_BTN, 'act')}</div></div></div>
@@ -233,7 +241,7 @@ function openPrinciple(R) {
     $$('#principle .opts button').forEach(b => b.onclick = () => { pDraft[b.dataset.k] = +b.dataset.v; draw(); });
     $('#p-memo').oninput = e => { pDraft.memo = e.target.value; };
     $('#p-back').onclick = () => show('scr-result');
-    $('#p-start').onclick = () => { principle = pDraft; opt.mode = 'fast'; startGame(false); };
+    $('#p-start').onclick = () => { principle = pDraft; opt.mode = 'fast'; forcedSc = R.nextSc; startGame(false); };
   };
   draw(); show('scr-principle'); $('#scr-principle').scrollTop = 0;
 }

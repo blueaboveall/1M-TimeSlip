@@ -419,3 +419,17 @@ input{font-family:inherit}
 .ye-g{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
 .ye-g i{width:12px;height:12px;border:1.5px solid var(--ink)}
 .ye-g em{font-style:normal;font-weight:900}.ye-g em.up{color:var(--up)}.ye-g em.down{color:var(--down)}
+/* 가이드 8단계(멈춤): 가리킬 곳 없이 화면 가운데 + 작은 멈춤 창 그림 */
+.coach-hole.none{border-width:0}
+.cb-mini{border:3px solid var(--ink);margin:2px 0 -4px;background:#fff}
+.cm-h{background:#e53935;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:3px solid var(--ink)}
+.cm-h b{font-size:16px;font-weight:900}.cm-h span{font-size:12px;font-weight:700}
+.cm-b{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px}
+.cm-b span{border:2px solid var(--ink);text-align:center;font-size:12px;font-weight:700;padding:5px 0}
+
+/* 그래프 고르기 탭: 게임 화면 바깥 왼쪽 여백 (반은 바깥 22px, 반은 안쪽 여백 22px) */
+.gtabs{position:absolute;left:-22px;width:44px;display:flex;flex-direction:column;gap:6px;z-index:8}
+.gtabs button{font:inherit;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:-1px;font-size:13px;font-weight:900;padding:12px 0;width:44px;border:3px solid var(--ink);border-right:none;background:#c9d3df;color:#4b535d;cursor:pointer;box-shadow:-3px 4px 0 var(--ink)}
+.gtabs button:hover{background:#dfe6ee}
+.gtabs button.on{background:#fff;color:var(--ink);width:47px;position:relative;z-index:9;cursor:default}
+#stage:has(.overlay:not([hidden])) .gtabs,#stage:has(.coach:not([hidden])) .gtabs{filter:brightness(.45);pointer-events:none}

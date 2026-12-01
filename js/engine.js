@@ -24,7 +24,13 @@ const BOND_TYPES = {
   bbb3:  { name: '위험회사채 3년', years: 3,  risk: 3 },
 };
 const BLUE_CHIPS = ['A반도체', 'B자동차'];       // 우량주 (위험 점수 4), 나머지는 테마주 (5)
-const MARGIN_OWN = 0.45;                          // 빚투 보증금률 45%
+/* 빚투 보증금률 (내 돈 비율)
+   ~1999.12 법으로 40% 고정, 1999.12.10부터 증권사 자율 (한국경제 1999-12-02, 자본시장연구원 2022)
+   2007년 대우증권 164종목 30%→40% (한국일보 2007-06-22), 2008년부터 법정 최저 40% (한국일보 2007-12-03)
+   S1(1998~2007)은 40% 🔧 (2000~2006 실제 증권사 비율은 못 찾음). 2008년 이후는 S2·S3를 열 때 확인 ⚠️ */
+function marginOwnAt(ym) { return ym < '2008-01' ? 0.40 : 0.45; }
+const MARGIN_ETF = '지수 ETF';                    // 빚투로 살 수 있는 ETF
+const ETF_MARGIN_FROM = '2002-12-23';             // ETF 신용거래 시작 (대우증권, 한국일보 2002-12)
 const MARGIN_KEEP = 1.40;                         // 담보비율 140%
 const RISK_WARN = {
   bond: '중간에 팔면 금리에 따라 원금보다 적게 받을 수 있어요.',
@@ -75,7 +81,7 @@ class Game {
     this.mode = opts.mode || 'normal';
     this.principle = opts.principle || null;
     const M = data.months[sc], P = data.pauses[sc];
-    this.months = M.months; this.stockNames = Object.keys(M.stocks);
+    this.months = M.months; this.stockNames = Object.keys(M.stocks); this.marginNames = [...this.stockNames, MARGIN_ETF];
     this.start = M.start; this.end = M.end;
     this.events = data.events.events[sc] || [];
     this.friends = data.events.friends;
@@ -99,7 +105,8 @@ class Game {
       stocks: {}, margin: {},
       fund: { units: 0, cost: 0 }, etf: { n: 0, cost: 0 }, lev: { n: 0, cost: 0 },
     };
-    this.stockNames.forEach(n => { this.s.stocks[n] = { n: 0, cost: 0 }; this.s.margin[n] = { n: 0, cost: 0, loan: 0 }; });
+    this.stockNames.forEach(n => { this.s.stocks[n] = { n: 0, cost: 0 }; });
+    this.marginNames.forEach(n => { this.s.margin[n] = { n: 0, cost: 0, loan: 0 }; });
     // 자산별 손익 계산용: 현금이 어느 자산 때문에 들고 났는지 누적 (결산 화면)
     this.cumFlow = {}; this._tag = null; this.valMonthly = []; this.flowMonthly = [];
     let cash = START_CASH;
@@ -131,6 +138,9 @@ class Game {
 
   /* ---- 가격 ---- */
   px(name) { return this.step.px.stocks[name]; }
+  mpx(name) { return name === MARGIN_ETF ? (this.step.date >= ETF_MARGIN_FROM ? this.etfPx : null) : this.px(name); }   // 빚투 가격 (지수 ETF는 2002-12-23부터)
+  get marginOwn() { return marginOwnAt(this.step.ym); }
+  _mTax(name) { return name === MARGIN_ETF ? 0 : stockTax(this.step.ym); }   // 국내주식형 ETF 거래세 면제
   get kospi() { return this.step.px.kospi; }
   get fundPx() { return this.step.px.k200; }
   get etfPx() { return this.step.px.kodex200; }
@@ -156,7 +166,7 @@ class Game {
     v.bond = s.bonds.reduce((a, b) => a + this.bondValue(b), 0);
     v.gold = s.gold.g * this.goldPx;
     v.stock = this.stockNames.reduce((a, n) => a + s.stocks[n].n * (this.px(n) || 0), 0);
-    v.margin = this.stockNames.reduce((a, n) => a + s.margin[n].n * (this.px(n) || 0) - s.margin[n].loan, 0);
+    v.margin = this.marginNames.reduce((a, n) => a + s.margin[n].n * (this.mpx(n) || 0) - s.margin[n].loan, 0);
     v.fund = s.fund.units * this.fundPx;
     v.etf = s.etf.n * (this.etfPx || 0);
     v.lev = s.lev.n * (this.levPx || 0);
@@ -175,7 +185,7 @@ class Game {
     add(s.gold.g * this.goldPx, 3);
     add(s.fund.units * this.fundPx + s.etf.n * (this.etfPx || 0), 3);
     this.stockNames.forEach(n => add(s.stocks[n].n * (this.px(n) || 0), BLUE_CHIPS.includes(n) ? 4 : 5));
-    this.stockNames.forEach(n => add(s.margin[n].n * (this.px(n) || 0), 6));
+    this.marginNames.forEach(n => add(s.margin[n].n * (this.mpx(n) || 0), 6));
     add(s.lev.n * (this.levPx || 0), 6);
     return w ? sum / w : 0;
   }
@@ -204,7 +214,7 @@ class Game {
       // 남은 빚(반대매매 뒤) 월급으로 갚기
       if (s.debt > 0) { const pay = Math.min(s.debt, Math.max(s.cash, 0)); s.debt -= pay; this._with('빚투·레버리지', () => { s.cash -= pay; }); if (pay) this.notices.push(`남은 빚 ₩${fmt(pay)}을 월급에서 갚았어요.`); }
       // 빚투 이자 (월 단위)
-      this.stockNames.forEach(n => {
+      this.marginNames.forEach(n => {
         const mg = s.margin[n]; if (!mg.loan) return;
         const it = mg.loan * this.marginRate() / 100 / 12;
         const pay = Math.min(it, Math.max(s.cash, 0));
@@ -309,12 +319,12 @@ class Game {
   _marginCheck() {
     // 담보비율 140% 아래면 반대매매. 🔧 실제는 2영업일 뒤 → 게임은 그 단계 종가로 정리
     const s = this.s;
-    this.stockNames.forEach(n => {
-      const mg = s.margin[n]; const p = this.px(n);
+    this.marginNames.forEach(n => {
+      const mg = s.margin[n]; const p = this.mpx(n);
       if (!mg.n || !p) return;
       const ratio = mg.n * p / mg.loan;
       if (ratio < MARGIN_KEEP) {
-        const proceeds = mg.n * p * (1 - stockTax(this.step.ym));
+        const proceeds = mg.n * p * (1 - this._mTax(n));
         const left = proceeds - mg.loan;
         if (left >= 0) s.cash += left; else s.debt += -left;
         this.forced.push({ i: this.i, mi: this.step.mi, name: n, n: mg.n, price: p, loss: mg.cost - left });
@@ -424,23 +434,23 @@ class Game {
     const avg = h.cost / h.n; this.s.cash += n * p; h.cost -= avg * n; h.n -= n;   // 국내주식형 ETF 비과세·거래세 면제, 레버리지 세금 없음 🔧
     this._rec({ asset: '지수 투자', act: '팔기', name: kind === 'lev' ? '레버리지 ETF' : '지수 ETF', n, price: p, amt: n * p, ...why });
   }
-  marginMax(name) { const p = this.px(name); return p ? Math.floor(this.s.cash / (p * MARGIN_OWN)) : 0; }
+  marginMax(name) { const p = this.mpx(name); return p ? Math.floor(this.s.cash / (p * this.marginOwn)) : 0; }
   marginBuy(name, n, why) {
-    const p = this.px(name); if (!p) return '아직 상장 전이에요.';
-    const cost = n * p, own = cost * MARGIN_OWN;
+    const p = this.mpx(name); if (!p) return name === MARGIN_ETF && this.etfPx ? '아직 빚투로 살 수 없어요.' : '아직 상장 전이에요.';
+    const cost = n * p, own = cost * this.marginOwn;
     if (n <= 0 || own > this.s.cash) return '현금이 부족해요.';
     const mg = this.s.margin[name]; this.s.cash -= own; mg.n += n; mg.cost += own; mg.loan += cost - own;
     this._rec({ asset: '빚투', act: '빌려서 사기', name, n, price: p, amt: cost, own, ...why });
   }
   marginSell(name, n, why) {
-    const p = this.px(name), mg = this.s.margin[name]; if (n <= 0 || n > mg.n) return '가진 주식보다 많아요.';
-    const frac = n / mg.n, net = n * p * (1 - stockTax(this.step.ym)), repay = mg.loan * frac;
+    const p = this.mpx(name), mg = this.s.margin[name]; if (n <= 0 || n > mg.n) return '가진 수량보다 많아요.';
+    const frac = n / mg.n, net = n * p * (1 - this._mTax(name)), repay = mg.loan * frac;
     const left = net - repay;                          // 판 돈으로 빌린 돈부터 갚음
     if (left >= 0) this.s.cash += left; else this.s.debt += -left;
     mg.loan -= repay; mg.cost -= mg.cost * frac; mg.n -= n;
     this._rec({ asset: '빚투', act: '팔고 갚기', name, n, price: p, amt: net, ...why });
   }
-  marginRatio(name) { const mg = this.s.margin[name], p = this.px(name); return mg.loan ? mg.n * p / mg.loan : null; }
+  marginRatio(name) { const mg = this.s.margin[name], p = this.mpx(name); return mg.loan ? mg.n * p / mg.loan : null; }
   holdDecision(why) { this._rec({ asset: '-', act: '그대로', ...why }); }
 
   /* ---- 이번 단계 소식 ---- */
