@@ -248,12 +248,12 @@ function renderMix() {
 }
 function hx(h) { return h.mi + (h.nw ? h.w / h.nw : 1); }
 let graphMode = 'me';
-const GMODES = ['me', 'idx', 'stk'];
+const GMODES = ['me', 'idx', 'stk', 'gold'];
 const STOCK_COL = ['#1f2328', '#2a5bd7', '#d33', '#2f9e44', '#8a5a00'];
 function idxName() { return G.step && G.step.ym < '2005-11' ? '종합주가지수' : '코스피'; }   // 이름 바뀐 날 2005-11-01
 function renderGTabs() {
   const box = $('#gtabs'); if (!box) return;
-  const nm = { me: '내자산흐름', idx: idxName(), stk: '주식차트' };
+  const nm = { me: '내자산흐름', idx: idxName(), stk: '주식차트', gold: '금' };
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
   const g = $('#g-graph'), scr = $('#scr-game');
@@ -272,20 +272,23 @@ function renderMarketGraph(svg, H, VW, VH) {
   const base = `<line x1="${X0}" y1="${Y1}" x2="${X1}" y2="${Y1}" stroke="#1f2328" stroke-width="3"/>`;
   const tip = $('#graph-tip');
   let hover;
-  if (graphMode === 'idx') {
-    graphHead(`<strong>${idxName()}</strong><span class="lg">— 지수 (그달 마지막 거래일 종가)</span>`);
-    const v = H.map(h => G.steps[h.i].px.kospi);
+  if (graphMode === 'idx' || graphMode === 'gold') {
+    const gold = graphMode === 'gold';
+    if (gold) graphHead('<strong>금</strong><span class="lg">— 1g 가격 (국제 금값 × 환율, 그달 평균)</span>');
+    else graphHead(`<strong>${idxName()}</strong><span class="lg">— 지수 (그달 마지막 거래일 종가)</span>`);
+    const v = H.map(h => gold ? G.months[h.mi].gold_g : G.steps[h.i].px.kospi);
+    const LC = gold ? '#b8860b' : '#1d4f91', FC = gold ? '#fbf0c8' : '#e3ecf7', vtxt = x => gold ? won(x) : x.toFixed(2);
     const mx = Math.max(...v) * 1.06, mn = Math.min(...v) * 0.92;
     const Y = x => Y1 - (Y1 - Y0) * (x - mn) / (mx - mn);
     const pts = H.map((h, j) => `${X(hx(h)).toFixed(1)},${Y(v[j]).toFixed(1)}`);
-    const step = [50, 100, 200, 250, 500].find(st => (mx - mn) / st <= 5) || 1000;
+    const step = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(st => (mx - mn) / st <= 5) || 20000;
     let gl = ''; for (let g = Math.ceil(mn / step) * step; g < mx; g += step) gl += `<line x1="${X0}" y1="${Y(g)}" x2="${X1}" y2="${Y(g)}" stroke="#dde2e8"/><text x="${X0 - 6}" y="${Y(g) + 4}" font-size="11" text-anchor="end" fill="#6b7480">${fmt(g)}</text>`;
     const last = H[H.length - 1], lv = v[v.length - 1], first = v[0], up = lv >= first;
-    svg.innerHTML = gl + `<polygon points="${X(hx(H[0]))},${Y1} ${pts.join(' ')} ${X(hx(last))},${Y1}" fill="#e3ecf7"/>` +
-      `<polyline points="${pts.join(' ')}" fill="none" stroke="#1d4f91" stroke-width="3.5" stroke-linejoin="round"/>` + base +
-      `<circle cx="${X(hx(last))}" cy="${Y(lv)}" r="6" fill="#1d4f91"/><text x="${X(hx(last)) + 10}" y="${Y(lv) + 5}" font-size="14" font-weight="900">${lv.toFixed(2)}</text>` +
+    svg.innerHTML = gl + `<polygon points="${X(hx(H[0]))},${Y1} ${pts.join(' ')} ${X(hx(last))},${Y1}" fill="${FC}"/>` +
+      `<polyline points="${pts.join(' ')}" fill="none" stroke="${LC}" stroke-width="3.5" stroke-linejoin="round"/>` + base +
+      `<circle cx="${X(hx(last))}" cy="${Y(lv)}" r="6" fill="${LC}"/><text x="${X(hx(last)) + 10}" y="${Y(lv) + 5}" font-size="14" font-weight="900">${vtxt(lv)}</text>` +
       `<text x="${X(hx(last)) + 10}" y="${Y(lv) + 22}" font-size="12" font-weight="700" fill="${up ? '#d33' : '#2a5bd7'}">처음보다 ${up ? '+' : ''}${Math.round((lv / first - 1) * 100)}%</text>` + graphTicks(X, X0, X1, VH, span);
-    hover = j => `<b>${G.label(G.steps[H[j].i])}</b>${G.steps[H[j].i].ym < '2005-11' ? '종합주가지수' : '코스피'} ${v[j].toFixed(2)}`;   // 그 시점의 이름
+    hover = j => `<b>${G.label(G.steps[H[j].i])}</b>` + (gold ? `금 1g ${won(v[j])}` : `${G.steps[H[j].i].ym < '2005-11' ? '종합주가지수' : '코스피'} ${v[j].toFixed(2)}`);   // 지수는 그 시점의 이름
   } else {
     graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
     const names = G.stockNames;
@@ -406,7 +409,7 @@ function closeDrawer() {
 function errTag(f) { return drawer.err && drawer.err.f === f ? `<span class="err">${esc(drawer.err.m)}</span>` : ''; }
 function moneyCol(label) {
   return `<div class="dw-lab">${label}${errTag('qty')}</div><input class="amt" id="dw-amt" inputmode="numeric" value="${drawer.qty ? '₩' + fmt(drawer.qty) : ''}" placeholder="₩0">
-  <div class="adds"><button data-add="10000">+1만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button><button data-add="all">${drawer.tab ? '보유량 전부' : '현금 전부'}</button></div>`;
+  <div class="adds"><button data-add="10000">+1만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button><button data-add="all">최대</button></div>`;
 }
 function qtyCol(label, unit) {
   return `<div class="dw-lab">${label}${errTag('qty')}</div><div class="stepper"><button class="b" data-q="-1">−</button><input id="dw-qty" inputmode="numeric" value="${drawer.qty}"><button class="b" data-q="1">+</button><span class="u">${unit}</span><button class="max" data-q="max">최대</button></div>`;
@@ -520,9 +523,9 @@ function bindDrawer(H) {
   const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; };
   const dx = H.querySelector('.dw-x'); if (dx) dx.onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
   H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? (d.tab ? Math.ceil(G.s.fund.units * G.fundPx) : Math.floor(G.s.cash / 10000) * 10000) : d.qty + +a; redraw(); });   // 팔 때는 가진 펀드 전부
-  const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
+  const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { const dg = amt.value.replace(/[^0-9]/g, ''); amt.value = dg ? '₩' + (+dg).toLocaleString('ko-KR') : ''; d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
-  const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
+  const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { qty.value = qty.value.replace(/[^0-9]/g, ''); d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
     if (d.reason < 0) { d.err = { f: 'why', m: '이유를 골라 주세요.' }; redraw(); return; }
     const k = +b.dataset.cancel, w = whyNow();
@@ -690,7 +693,7 @@ function openPlan() {
   planDraft = { sav: Math.min(g.plan.sav, cap), fund: Math.min(g.plan.fund, cap - Math.min(g.plan.sav, cap)) };
   const draw = () => {
     const cash = sur - planDraft.sav - planDraft.fund, cashPct = Math.round(cash / sur * 100);
-    const step = k => `<div class="stepper"><button class="b" data-pk="${k}" data-d="-10000">−</button><input class="man" data-pi="${k}" inputmode="numeric" value="${planDraft[k] / 10000}만원"><button class="b" data-pk="${k}" data-d="10000">+</button></div>`;
+    const step = k => `<div class="stepper"><button class="b" data-pk="${k}" data-d="-10000">−</button><label class="manbox"><input class="man" data-pi="${k}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${planDraft[k] / 10000}"><span class="u">만원</span></label><button class="b" data-pk="${k}" data-d="10000">+</button></div>`;
     const y = Math.floor(g.step.mi / 12) + 1;
     $('#small-box').className = 'pm plan';
     $('#small-box').innerHTML = `
@@ -716,7 +719,7 @@ function openPlan() {
       </div>`;
     const set = (k, v) => { const o = k === 'sav' ? 'fund' : 'sav'; planDraft[k] = Math.min(Math.max(0, Math.round(v / 10000) * 10000), cap - planDraft[o]); draw(); };
     $$('#small-box [data-pk]').forEach(b => b.onclick = () => set(b.dataset.pk, planDraft[b.dataset.pk] + +b.dataset.d));
-    $$('#small-box [data-pi]').forEach(i => i.onchange = () => set(i.dataset.pi, (+i.value.replace(/[^0-9]/g, '') || 0) * 10000));
+    $$('#small-box [data-pi]').forEach(i => { i.oninput = () => { i.value = i.value.replace(/[^0-9]/g, ''); }; i.onchange = () => set(i.dataset.pi, (+i.value || 0) * 10000); i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; });   // 숫자만
     const bk = $('#plan-back'); if (bk) bk.onclick = () => openYearEnd();
     $('#plan-ok').onmousedown = e => {
       e.preventDefault();

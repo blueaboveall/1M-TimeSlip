@@ -332,7 +332,10 @@ input{font-family:inherit}
 .dw-big{font-size:18px;font-weight:900}
 .dw-big small{font-size:12px;font-weight:700;color:var(--mut)}
 .plan-d .dw-info{line-height:1.45;padding-right:10px}
-.plan-b .stepper input.man{width:84px}
+.plan-b .stepper .manbox{display:flex;align-items:center;width:84px;height:34px;border:3px solid var(--ink);background:#fff;box-sizing:border-box;cursor:text}
+.plan-b .stepper .manbox input.man{width:0;flex:1;min-width:0;height:100%;border:0;padding:0 1px 0 4px;text-align:right;outline:none;background:none;font-size:15px;font-weight:900}
+.plan-b .stepper .manbox .u{font-size:15px;font-weight:900;padding-right:6px;user-select:none}
+.plan-b .stepper .manbox:focus-within{outline:2px solid var(--y);outline-offset:1px}
 .plan-b .dw-c{justify-content:flex-start;gap:8px;padding:2px 12px 2px 15px}
 .plan-b .dw-c:first-child{padding-left:3px}
 .plan-d .dw-info{word-break:keep-all;padding-right:0}
