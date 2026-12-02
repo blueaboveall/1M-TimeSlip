@@ -50,6 +50,13 @@ async function boot() {
       if (e.key === 'ArrowLeft') { e.preventDefault(); if (guideK > 0) { guideK--; drawGuide(); } return; }
       if (e.key === 'Escape') { e.preventDefault(); if (guideK < GUIDE.length - 1) { guideK = GUIDE.length - 1; drawGuide(); } return; }   // Esc = 마지막 단계(잠깐, 멈춤!)로
     }
+    if (e.key === 'Escape' && $('#scr-game').classList.contains('on')) {   // 게임 중 Esc: 설정(PAUSE) 메뉴 열기 / 다시 Esc면 게임으로
+      e.preventDefault();
+      if (!$('#ov-quit').hidden) { $('#quit-no').click(); return; }          // 종료 확인 창 → PAUSE 메뉴로
+      if (!$('#ov-menu').hidden) { $('#menu-resume').click(); return; }      // PAUSE 메뉴 → 게임으로
+      if ($('#ov-pause').hidden && $('#ov-small').hidden) $('#btn-menu').click();   // 멈춤·돈 계획·결산 창이 떠 있을 때는 열지 않음
+      return;
+    }
     if (e.code === 'Space' && $('#scr-game').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); toggleTime(); }
   });
 }
