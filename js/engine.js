@@ -53,6 +53,13 @@ function interestTax(ym) {
 }
 /* 증권거래세 (코스피는 농특세 0.15% 포함, 코스닥은 거래세만. 두 시장 합계가 같음)
    ~2019.5 0.3% → 2019.6 0.25% → 2021 0.23% → 2023 0.20% → 2024 0.18% → 2025 0.15% (노컷뉴스·머니투데이 2025-07-31) */
+// 인덱스 펀드 총보수 (연 %, 펀드 값에서 매달 1/12씩 빠짐) 🔧 모델링 가정: 시기별 대표값
+//  ~2007: 1.5% (인덱스펀드 평균 보수 연 1.5%, 이투데이 2006·2007, 펀드닥터 2000년 이후 평균)
+//  2008~2015: 1.0% (인덱스펀드 총보수 1% 내외, 한국일보 2012-05)
+//  2016~: 0.7% (코스피200 인덱스 펀드 C클래스 총보수 예: IBK 0.70%, 펀드이티에프)
+function fundFee(ym) { return ym < '2008-01' ? 1.5 : ym < '2016-01' ? 1.0 : 0.7; }
+// mi번째 달의 '보수 뺀 값' 비율 (1에서 시작해 매달 1 − 보수/12씩 곱함)
+function fundFactors(months) { const f = [1]; for (let i = 1; i < months.length; i++) f.push(f[i - 1] * (1 - fundFee(months[i - 1].ym) / 100 / 12)); return f; }
 function stockTax(ym) {
   if (ym < '2019-06') return 0.003;
   if (ym < '2021-01') return 0.0025;
@@ -90,7 +97,7 @@ class Game {
     this.mode = opts.mode || 'normal';
     this.principle = opts.principle || null;
     const M = data.months[sc], P = data.pauses[sc];
-    this.months = M.months; this.stockNames = Object.keys(M.stocks); this.marginNames = [...this.stockNames, MARGIN_ETF];
+    this.months = M.months; this.fundF = fundFactors(M.months); this.stockNames = Object.keys(M.stocks); this.marginNames = [...this.stockNames, MARGIN_ETF];
     this.start = M.start; this.end = M.end;
     this.events = data.events.events[sc] || [];
     this.friends = data.events.friends;
@@ -151,7 +158,7 @@ class Game {
   get marginOwn() { return marginOwnAt(this.step.ym); }
   _mTax(name) { return name === MARGIN_ETF ? 0 : stockTax(this.step.ym); }   // 국내주식형 ETF 거래세 면제
   get kospi() { return this.step.px.kospi; }
-  get fundPx() { return this.step.px.k200; }
+  get fundPx() { return this.step.px.k200 * this.fundF[this.step.mi]; }   // 인덱스 펀드 값 = 코스피200 × 그동안 빠진 보수
   get etfPx() { return this.step.px.kodex200; }
   get levPx() { return this.step.px.lev; }
   get goldPx() { return this.month.gold_g; }
@@ -354,10 +361,14 @@ class Game {
     this.s.deposits.push({ amt, rate: this.month.dep, start: this.step.ym, maturity: addMonths(this.step.ym, 12) });
     this._rec({ asset: '예금', act: '넣기', amt, ...why });
   }
+  depositCancelValue(idx) {
+    const d = this.s.deposits[idx]; if (!d) return 0;
+    const held = monthsBetween(d.start, this.step.ym);
+    return d.amt + d.amt * d.rate / 100 * held / 12 * 0.5 * (1 - interestTax(this.step.ym)); // 약정 이자의 절반 🔧
+  }
   depositCancel(idx, why) {
     const d = this.s.deposits[idx]; if (!d) return;
-    const held = monthsBetween(d.start, this.step.ym);
-    const interest = d.amt * d.rate / 100 * held / 12 * 0.5 * (1 - interestTax(this.step.ym)); // 약정 이자의 절반 🔧
+    const interest = this.depositCancelValue(idx) - d.amt;
     this.s.cash += d.amt + interest; this.s.deposits.splice(idx, 1);
     this._rec({ asset: '예금', act: '중도 해지', amt: d.amt + interest, ...why });
   }
@@ -367,12 +378,16 @@ class Game {
     this.s.savings.push({ monthly, rate: this.month.sav, start: this.step.ym, maturity: addMonths(this.step.ym, 12), paid: [0] });
     this._rec({ asset: '적금', act: '가입', amt: monthly, ...why });
   }
+  savingsCancelValue(idx) {
+    const sv = this.s.savings[idx]; if (!sv) return 0;
+    const now = monthsBetween(sv.start, this.step.ym);
+    const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * Math.max(now - k, 0) / 12, 0);
+    return sv.paid.length * sv.monthly + gross * 0.5 * (1 - interestTax(this.step.ym));
+  }
   savingsCancel(idx, why) {
     const sv = this.s.savings[idx]; if (!sv) return;
     const pr = sv.paid.length * sv.monthly;
-    const now = monthsBetween(sv.start, this.step.ym);
-    const gross = sv.paid.reduce((a, k) => a + sv.monthly * sv.rate / 100 * Math.max(now - k, 0) / 12, 0);
-    const interest = gross * 0.5 * (1 - interestTax(this.step.ym));
+    const interest = this.savingsCancelValue(idx) - pr;
     this.s.cash += pr + interest; this.s.savings.splice(idx, 1);
     this._rec({ asset: '적금', act: '중도 해지', amt: pr + interest, ...why });
   }
@@ -449,7 +464,8 @@ class Game {
     const cost = n * p, own = cost * this.marginOwn;
     if (n <= 0 || own > this.s.cash) return '현금이 부족해요.';
     const mg = this.s.margin[name]; this.s.cash -= own; mg.n += n; mg.cost += own; mg.loan += cost - own;
-    this._rec({ asset: '빚투', act: '빌려서 사기', name, n, price: p, amt: cost, own, ...why });
+    const tot = this.total(), mv = this.marginNames.reduce((a, k) => a + this.s.margin[k].n * (this.mpx(k) || 0), 0);
+    this._rec({ asset: '빚투', act: '빌려서 사기', name, n, price: p, amt: cost, own, share: tot > 0 ? mv / tot : 0, ...why });   // share: 산 직후 빚투 주식 값 / 총자산 (원칙 ③ 판정)
   }
   marginSell(name, n, why) {
     const p = this.mpx(name), mg = this.s.margin[name]; if (n <= 0 || n > mg.n) return '가진 수량보다 많아요.';

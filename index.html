@@ -6,7 +6,7 @@
 <title>100만원 타임슬립</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261203g">
+<link rel="stylesheet" href="css/style.css?v=20261203za">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
@@ -21,6 +21,13 @@
   <div class="t-menu">
     <button class="t-btn" data-go="start">▶ START</button>
     <button class="t-btn" data-go="guide">GUIDE</button>
+  </div>
+  <div class="overlay" id="ov-resume" hidden>
+    <div class="menu quit">
+      <h2 id="resume-h">하던 시뮬레이션이 있어요</h2>
+      <p class="q-t" id="resume-t">지난번에 멈춘 곳에서 이어서 할까요?</p>
+      <div class="q-b"><button class="mb" id="resume-new">새로 시작</button><button class="mb dark" id="resume-go">이어 하기</button></div>
+    </div>
   </div>
 </section>
 
@@ -74,7 +81,7 @@
 
       <aside class="card side" id="g-side">
         <section class="news" id="g-news">
-          <strong class="h">오늘의 뉴스</strong>
+          <strong class="h">오늘의 뉴스<button class="nw-open" id="news-open" hidden title="기사 본문 보기">🔍 기사 보기</button></strong>
           <div class="headline" id="news-main">—</div>
           <div class="news-more" id="news-more"></div>
         </section>
@@ -92,6 +99,8 @@
   </div>
 
   <div class="overlay" id="ov-pause" hidden><div class="pm" id="pause-box"></div></div>
+  <div class="overlay" id="ov-article" hidden><div class="art" id="art"></div></div>
+  <div id="art-tip" class="atip" hidden></div>
   <div class="overlay" id="ov-menu" hidden>
     <div class="menu">
       <h2>PAUSE</h2>
@@ -120,10 +129,11 @@
 <section id="scr-result" class="screen scroll"><div class="result" id="result"></div></section>
 <!-- B4 원칙 -->
 <section id="scr-principle" class="screen scroll"><div class="principle" id="principle"></div></section>
+<section id="scr-check" class="screen scroll"><div class="result" id="check"></div></section>
 
 </div>
-<script src="js/engine.js?v=20261203g"></script>
-<script src="js/report.js?v=20261203g"></script>
-<script src="js/ui.js?v=20261203g"></script>
+<script src="js/engine.js?v=20261203za"></script>
+<script src="js/report.js?v=20261203za"></script>
+<script src="js/ui.js?v=20261203za"></script>
 </body>
 </html>

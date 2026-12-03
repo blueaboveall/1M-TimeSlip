@@ -78,16 +78,16 @@ function analyze(g) {
   if (moment) diary[moment.year].ev = `지수 최고점보다 ${Math.abs(moment.pct).toFixed(0)}% 하락`;
   // 같은 10년, 다른 선택 (물가 반영) — 같은 돈을 매달 넣었을 때 🔧
   const sims = { 나: [], '예금만': [], '지수 투자만': [], '현금만': [] };
-  let dep = 0, units = 0, cash = 0;
+  let dep = 0, units = 0, cash = 0; const FF = fundFactors(M);   // '지수 투자만'도 인덱스 펀드라 보수 반영
   const flowBy = {}; g.flows.forEach(f => { flowBy[f.mi] = (flowBy[f.mi] || 0) + f.amt; });
   M.forEach((m, mi) => {
     const f = flowBy[mi] || 0;
     dep = dep * (1 + m.dep / 100 / 12 * (1 - interestTax(m.ym))) + f;   // 그달 예금금리로 매달 이자 🔧
-    units += f / m.k200; cash += f;
+    units += f / (m.k200 * FF[mi]); cash += f;
     const k = cpi0 / m.cpi;
     const me = [...g.history].reverse().find(h => h.mi === mi && (!h.nw || h.w === h.nw));
     sims['나'].push((me ? me.total : 0) * k);
-    sims['예금만'].push(dep * k); sims['지수 투자만'].push(units * m.k200 * k); sims['현금만'].push(cash * k);
+    sims['예금만'].push(dep * k); sims['지수 투자만'].push(units * m.k200 * FF[mi] * k); sims['현금만'].push(cash * k);
   });
   // 원칙 화면용
   const buys = g.log.filter(l => !l.auto && /사기/.test(l.act) && (l.asset === '주식' || l.asset === '빚투'));
@@ -152,11 +152,86 @@ function renderResult(R) {
         if (key) return `<div class="dcard key"><div class="y">${d.y + 1}년차 (${d.year})</div><div>지수 ${M.pct < 0 ? '−' : '+'}${Math.abs(M.pct).toFixed(0)}%</div>${tag('그때 나', `${M.icon} ${M.name}`)}<div class="mdesc">${esc(M.desc)}</div>${M.memo ? tag('메모', `"${esc(M.memo)}"`) : ''}<span class="star">★ 결정적 순간</span></div>`;
         return `<div class="dcard"><div class="y">${d.y + 1}년차 (${d.year})</div><div class="e">${esc(d.ev)}</div>${tag('한 일', esc(d.did))}${d.reason ? tag('이유', `"${esc(d.reason)}"`) : ''}<div class="end">연말 ${won(d.end)}</div></div>`;
       }).join('')}</div></div>
-    <div class="r-acts"><button id="r-save">보고서 저장</button><button class="dark" id="r-again">한 판 더 ▶</button><button id="r-quit">종료</button></div>`;
+    <div class="r-acts">${g.principle ? '<button class="dark" id="r-check">내 원칙, 지켰나? ▶</button>' : '<button id="r-save">보고서 저장</button><button class="dark" id="r-again">한 판 더 ▶</button><button id="r-quit">종료</button>'}</div>`;
   centerEmoji($('#result .r-char'), T[0]);
+  if (g.principle) { $('#r-check').onclick = () => openCheck(R); return; }
   $('#r-save').onclick = () => savePNG(R);
   $('#r-again').onclick = () => openPrinciple(R);
   $('#r-quit').onclick = () => { clearSave(); show('scr-title'); };
+}
+
+/* ---- 두 번째 판: 내 원칙, 지켰나? (12/03 확정) ----
+   ① 주식(빚투 포함, 개별 종목) 살 때 고른 이유·가격으로 판정
+      뉴스·공시 → 이유 '뉴스를 보고' / 친구 → '주변 이야기를 듣고' / 많이 올랐을 때·내렸을 때 → 산 값이 3달 전 달말 값보다 10% 넘게 높은지·낮은지 🔧
+   ② 하락 멈춤(같은 고점에서 시작한 하락마다)에서 고른 하락폭에 처음 닿은 멈춤의 선택을 원칙과 비교
+   ③ 빚투: 안 한다 → 빚투로 산 적 있는지 / 10%까지만 → 빚투로 산 직후 빚투 주식 값이 총자산의 10%를 넘었는지
+   ④ 직접 쓴 한 줄은 판정하지 않음 (스스로 돌아봐요)
+   모두 지킴 ✅, 절반 이상 △, 절반 미만 ❌, 판정할 일이 없으면 '－' */
+const PJ_ICON = { ok: '✅', mid: '△', no: '❌', self: '✍', none: '－' };
+const PJ_TAG = { ok: '지켰어요', mid: '대체로 지켰어요', no: '못 지켰어요', self: '스스로 돌아봐요', none: '판정할 일이 없었어요' };
+const PJ_ACT = ['hold', 'some', 'all', 'buy'];
+const eul = w => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '을' : '를'); };   // 받침 따라 을/를
+function judgePrinciple(g) {
+  const P = g.principle; if (!P) return null;
+  const save = principle; principle = P;
+  const lines = [principleLine(1), principleLine(2), principleLine(3)]; principle = save;
+  const lab = mi => `${Math.floor(mi / 12) + 1}년차 ${mi % 12 + 1}월`;
+  const rate = (k, n) => k === n ? 'ok' : k * 2 >= n ? 'mid' : 'no';
+  const out = [];
+  // ①
+  const buys = g.log.filter(l => (l.asset === '주식' && l.act === '사기') || (l.asset === '빚투' && l.act === '빌려서 사기' && g.stockNames.includes(l.name)));
+  let r1;
+  if (P.q1 === 4) r1 = buys.length ? { v: 'no', ev: `${lab(buys[0].mi)}에 ${buys[0].asset === '빚투' ? '빚투로 ' : ''}${eul(buys[0].name)} 샀어요. 모두 ${buys.length}번 샀어요.` } : { v: 'ok', ev: '10년 동안 주식을 한 번도 사지 않았어요.' };
+  else if (!buys.length) r1 = { v: 'none', ev: '이번 10년에는 주식을 사지 않았어요.' };
+  else if (P.q1 <= 1) {
+    const want = P.q1 === 0 ? '뉴스를 보고' : '주변 이야기를 듣고', k = buys.filter(l => l.reason === want).length;
+    r1 = { v: rate(k, buys.length), ev: `주식을 ${buys.length}번 샀고, 그중 ${k}번은 이유가 '${want}'였어요.` };
+  } else {
+    const up = P.q1 === 2;
+    const k = buys.filter(l => { const m0 = g.months[l.mi - 3], b = m0 && m0.stocks[l.name]; if (!b) return false; const ch = l.price / b - 1; return up ? ch > 0.1 : ch < -0.1; }).length;
+    r1 = { v: rate(k, buys.length), ev: `주식을 ${buys.length}번 샀고, 그중 ${k}번은 3달 전보다 10% 넘게 ${up ? '오른' : '내린'} 값에 샀어요.` };
+  }
+  out.push({ line: lines[0], ...r1 });
+  // ②
+  const target = [-10, -20, -30][P.lv];
+  const seen = new Set(), hits = [];
+  g.pauseRecords.filter(r => r.p.kind === 'drop').forEach(r => { if (seen.has(r.p.peak) || Math.min(...r.p.levels) > target) return; seen.add(r.p.peak); hits.push(r); });
+  const DEC = { hold: '그대로', some: '일부 팔기', all: '전부 팔기', buy: '더 사기' };
+  let r2;
+  if (!hits.length) r2 = { v: 'none', ev: `고점보다 ${-target}% 넘게 떨어진 멈춤이 없었어요.` };
+  else {
+    const k = hits.filter(r => r.decision === PJ_ACT[P.act]).length;
+    const nm = r => (g.months[r.mi].ym < '2005-11' ? '종합주가지수' : '코스피');
+    const one = r => `${lab(r.mi)} ${nm(r)} −${-Math.min(...r.p.levels)}% 멈춤에서 '${DEC[r.decision] || '선택 없음'}'${eul(DEC[r.decision] || '선택 없음').slice(-1)} 골랐어요.`;
+    const want = DEC[PJ_ACT[P.act]];
+    r2 = { v: rate(k, hits.length), ev: hits.length === 1 ? one(hits[0]) : `−${-target}% 넘게 떨어진 하락 ${hits.length}번 중 ${k}번 '${want}'${eul(want).slice(-1)} 골랐어요. (처음: ${lab(hits[0].mi)} ${nm(hits[0])} −${-Math.min(...hits[0].p.levels)}% 멈춤, '${DEC[hits[0].decision] || '선택 없음'}')` };
+  }
+  out.push({ line: lines[1], ...r2 });
+  // ③
+  const mb = g.log.filter(l => l.asset === '빚투' && l.act === '빌려서 사기');
+  let r3;
+  if (P.q3 === 2) r3 = { v: 'none', ev: '정하지 않은 원칙이라 판정하지 않아요.' + (mb.length ? ` (빚투로 ${mb.length}번 샀어요)` : '') };
+  else if (!mb.length) r3 = { v: 'ok', ev: '10년 동안 빚투를 하지 않았어요.' };
+  else if (P.q3 === 0) r3 = { v: 'no', ev: `${lab(mb[0].mi)}에 빚투로 ${eul(mb[0].name)} 샀어요.${mb.length > 1 ? ` 모두 ${mb.length}번 샀어요.` : ''}` };
+  else {
+    const over = mb.filter(l => l.share > 0.1);
+    r3 = over.length ? { v: rate(mb.length - over.length, mb.length), ev: `${lab(over[0].mi)}에 빚투 주식이 총자산의 ${Math.round(over[0].share * 100)}%까지 늘었어요.` } : { v: 'ok', ev: `빚투로 ${mb.length}번 샀고, 늘 총자산의 10% 안이었어요.` };
+  }
+  out.push({ line: lines[2], ...r3 });
+  if (P.memo) out.push({ line: `④ ${P.memo}`, v: 'self', ev: '직접 쓴 원칙은 시뮬레이션이 판정하지 않아요.' });
+  const cnt = v => out.filter(o => o.v === v).length;
+  return { rows: out, sum: `지킴 ${cnt('ok')} | 대체로 ${cnt('mid')} | 못 지킴 ${cnt('no')}` };
+}
+function openCheck(R) {
+  const J = R.judge || (R.judge = judgePrinciple(R.g));
+  $('#check').innerHTML = `
+    <div class="bar"><h1>내 원칙, 지켰나?</h1><span class="chip">${J.sum}</span></div>
+    <div class="card pj-card"><div class="pj-intro">시뮬레이션을 시작할 때 세운 원칙을, 이번 10년 동안 실제로 한 선택과 비교했어요.</div>
+      <div class="pj">${J.rows.map(p => `<div class="pj-row ${p.v}"><div class="pj-l">${esc(p.line)}</div><div class="pj-b ${p.v}">${PJ_ICON[p.v]} ${PJ_TAG[p.v]}</div><div class="pj-e">${esc(p.ev)}</div></div>`).join('')}</div></div>
+    <div class="r-acts"><button id="c-save">보고서 저장</button><button id="c-quit">종료</button></div>`;
+  $('#c-save').onclick = () => savePNG(R);
+  $('#c-quit').onclick = () => { clearSave(); show('scr-title'); };
+  show('scr-check'); $('#scr-check').scrollTop = 0;
 }
 
 /* ---- 보고서 이미지 (PNG) ---- */
@@ -164,10 +239,8 @@ const REPORT_PRINCIPLE = true;   // 두 번째 판(원칙 모드) 보고서에 '
 async function savePNG(R) {
   try { await Promise.all(['400 20px', '700 20px', '900 20px'].map(f => document.fonts.load(`${f} 'Noto Sans KR'`))); } catch (e) {}   // 글꼴을 다 받은 뒤 그려야 굵기가 맞게 나옴
   const P = REPORT_PRINCIPLE && R.g.principle;
-  let PL = [];
-  // 직접 쓴 한 줄도 ④로, ①~③과 같은 글씨
-  if (P) { const save = principle; principle = P; PL = [principleLine(1), principleLine(2), principleLine(3), P.memo ? `④ ${P.memo}` : ''].filter(Boolean); principle = save; }
-  const PH = P ? 100 + PL.length * 34 + 30 : 0;   // 원칙 상자 높이 = 제목 + 줄 수 (+ 아래 여백 30)
+  const J = P ? (R.judge || (R.judge = judgePrinciple(R.g))) : null;
+  const PH = P ? 92 + J.rows.length * 62 + 20 : 0;   // 원칙 상자 높이 = 제목 + 줄마다 (원칙 + 근거) (+ 아래 여백)
   const TOP = 44;   // 맨 위 가운데 '100만원 타임슬립' 줄만큼 아래로 내림
   const W = 1080, H = (R.moment ? 1340 : 1180) + PH, c = document.createElement('canvas'); c.width = W; c.height = H + TOP;
   const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px 'Noto Sans KR', sans-serif`;
@@ -194,8 +267,10 @@ async function savePNG(R) {
   let y = 564;
   if (R.moment) { box(60, y, 960, 130, '#fff6cc'); txt(`★ 결정적 순간 | ${R.moment.icon} ${R.moment.name}`, 90, y + 45, F(900, 26)); wrap(R.moment.text + (R.moment.memo ? ` / "${R.moment.memo}"` : ''), 90, y + 90, 900, 30, F(400, 21)); y += 160; }
   if (P) {   // 이번 판에 세운 원칙
-    box(60, y, 960, PH - 30, '#ffd84a'); txt('나의 원칙', 90, y + 45, F(900, 26));
-    PL.forEach((l, k) => txt(l, 90, y + 90 + k * 34, F(700, 21)));
+    box(60, y, 960, PH - 30, '#ffd84a'); txt('나의 원칙, 지켰나?', 90, y + 45, F(900, 26)); txt(J.sum, 990, y + 45, F(700, 20), '#1f2328', 'right');
+    const BC = { ok: '#b71c1c', mid: '#8a5a00', no: '#1565c0', self: '#4b535d', none: '#4b535d' };
+    const cut = (t, f, w) => { x.font = f; if (x.measureText(t).width <= w) return t; while (t.length && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
+    J.rows.forEach((p, k) => { const yy = y + 92 + k * 62; txt(cut(p.line, F(700, 21), 640), 90, yy, F(700, 21)); txt(`${PJ_ICON[p.v]} ${PJ_TAG[p.v]}`, 990, yy, F(900, 21), BC[p.v], 'right'); txt(cut(p.ev, F(400, 18), 870), 116, yy + 28, F(400, 18), '#4b535d'); });
     y += PH;
   }
   // 같은 10년, 다른 선택 (물가 반영)

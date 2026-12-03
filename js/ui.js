@@ -6,7 +6,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 const SPEED = { normal: 3000, fast: 1500 };          // 한 칸(한 달 또는 멈춤 달의 한 주)
-const SC_NAME = { S1: '닷컴 버블', S2: '금융위기', S3: '코로나' };
+const SC_NAME = { S1: '닷컴 버블', S2: '글로벌 금융위기', S3: '코로나' };
 const MIX_COLOR = { 현금: '#b8c2cc', 예금: '#ffffff', 적금: '#dfe8f3', 채권: '#9fb6d6', 금: '#e6c04a', '지수 투자': '#a7d3a0', 주식: '#ffd84a', '빚투·레버리지': '#e57373' };
 
 let DATA = null, G = null;
@@ -43,13 +43,15 @@ async function boot() {
   DATA = { months, pauses, events };
   fit(); window.addEventListener('resize', fit);
   bindTitle();
-  restoreGame(store.get(SAVE_KEY));   // 새로고침: 하던 게임(또는 결과 화면)으로 바로
+  askResume(store.get(SAVE_KEY));   // 새로고침·다시 접속: 하던 게임이 있으면 '이어 하기 / 새로 시작'을 먼저 물음
   document.addEventListener('keydown', e => {
+    if (!$('#ov-resume').hidden) { if (e.key === 'Enter') { e.preventDefault(); $('#resume-go').click(); } return; }
     if (!$('#coach').hidden) {   // 가이드: 엔터·→ = 다음, ← = 이전
       if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'ArrowRight') { const nx = $('#cg-next'); if (nx) { e.preventDefault(); nx.click(); } return; }
       if (e.key === 'ArrowLeft') { e.preventDefault(); if (guideK > 0) { guideK--; drawGuide(); } return; }
       if (e.key === 'Escape') { e.preventDefault(); if (guideK < GUIDE.length - 1) { guideK = GUIDE.length - 1; drawGuide(); } return; }   // Esc = 마지막 단계(잠깐, 멈춤!)로
     }
+    if (!$('#ov-article').hidden && (e.key === 'Escape' || e.code === 'Space')) { e.preventDefault(); closeArticle(); return; }   // 기사 창: Esc·스페이스 = 닫기
     if (e.key === 'Escape' && $('#scr-game').classList.contains('on')) {   // 게임 중 Esc: 설정(PAUSE) 메뉴 열기 / 다시 Esc면 게임으로
       e.preventDefault();
       if (!$('#ov-quit').hidden) { $('#quit-no').click(); return; }          // 종료 확인 창 → PAUSE 메뉴로
@@ -111,6 +113,14 @@ function autoSave() {
   const sig = [G.sc, G.i, G.log.length, G.plan.sav, G.plan.fund, G.pauseRecords.length, graphMode, G.mode].join('|');
   if (sig !== saveSig) { saveSig = sig; saveGame(false); }
 }
+function askResume(sv) {
+  if (!sv || sv.v !== SAVE_VER || !DATA.months[sv.sc]) { if (sv) clearSave(); return; }
+  $('#resume-h').textContent = sv.done ? '지난 결과 화면이 남아 있어요' : '하던 시뮬레이션이 있어요';
+  $('#resume-t').innerHTML = sv.done ? '지난번 결과 화면을 다시 볼까요?<br>새로 시작하면 지난 기록은 지워져요.' : '지난번에 멈춘 곳에서 이어서 할까요?<br>새로 시작하면 지난 기록은 지워져요.';
+  $('#ov-resume').hidden = false;
+  $('#resume-go').onclick = () => { $('#ov-resume').hidden = true; restoreGame(sv); };
+  $('#resume-new').onclick = () => { $('#ov-resume').hidden = true; clearSave(); };
+}
 function restoreGame(sv) {
   if (!sv || sv.v !== SAVE_VER || !DATA.months[sv.sc]) return false;
   try {
@@ -152,7 +162,7 @@ function startGame(forceGuide) {
 }
 
 /* ---------- 시간 ---------- */
-function blocked() { return userStop || queue.length || !$('#ov-pause').hidden || !$('#ov-menu').hidden || !$('#ov-quit').hidden || !$('#ov-small').hidden || !$('#coach').hidden || drawer; }
+function blocked() { return userStop || queue.length || !$('#ov-article').hidden || !$('#ov-pause').hidden || !$('#ov-menu').hidden || !$('#ov-quit').hidden || !$('#ov-small').hidden || !$('#coach').hidden || drawer; }
 let elapsed = 0, lastT = 0;
 function run() { running = true; elapsed = 0; lastT = performance.now(); clearInterval(timer); timer = setInterval(loop, 50); }
 function loop() {                    // 멈춘 동안은 시간이 쌓이지 않음 → 다시 가면 남은 시간부터
@@ -174,7 +184,7 @@ function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조
   f.style.width = ((st.mi % 12 + inMonth) / 12 * 100).toFixed(2) + '%';
 }
 // 사고팔기 창(노란 창)을 연 동안도 '일시정지'와 같게 보임: ▶ 버튼 + '· 시간 멈춤'
-function cardOpen() { return !!(drawer && drawer.host === '#drawer'); }
+function cardOpen() { return !!(drawer && drawer.host === '#drawer') || !$('#ov-article').hidden; }   // 기사 창도 '시간 멈춤'으로 보임
 function syncTimeUI() {
   const st = userStop || cardOpen();
   $('#btn-time').textContent = st ? '▶' : 'Ⅱ';
@@ -182,7 +192,7 @@ function syncTimeUI() {
   $('#tl-now').classList.toggle('stop', st);
 }
 function toggleTime() {
-  if (userStop || cardOpen()) { userStop = false; if (cardOpen()) closeDrawer(); }   // ▶(또는 스페이스바): 창을 닫고 다시 흐름
+  if (userStop || cardOpen()) { userStop = false; if (!$('#ov-article').hidden) closeArticle(); if (cardOpen()) closeDrawer(); }   // ▶(또는 스페이스바): 창을 닫고 다시 흐름
   else userStop = true;
   syncTimeUI();
   // 가이드 중에는 시간은 실제로 흐르지 않지만, Ⅱ/▶ 연습이 되게 회색빛은 일시정지 상태만 따름
@@ -276,6 +286,7 @@ function render() {
   $('#m-pl-l').textContent = st.w ? '지난주 투자 손익' : '지난달 투자 손익';
   $('#m-pl').textContent = (pl >= 0 ? '+' : '−') + won(Math.abs(pl));
   $('#m-pl').className = pl > 0 ? 'up' : pl < 0 ? 'down' : '';
+  $('#news-open').hidden = !(newsMain && newsMain.body); $('#news-open').onclick = () => openArticle(newsMain);
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
   fitNews();
@@ -476,7 +487,7 @@ function qtyCol(label, unit) {
 }
 function whyCol() {
   const R = REASON_SETS[reasonSet(drawer.asset, drawer.tab)];
-  return `<div class="dw-lab">왜?${errTag('why')}</div><div class="why"><button class="b" data-why="-1" aria-label="이전 이유">◀</button><span class="r ${drawer.reason < 0 ? 'none' : ''}">${drawer.reason < 0 ? '선택하기' : R[drawer.reason]}</span><button class="b" data-why="1" aria-label="다음 이유">▶</button></div>
+  return `<div class="dw-lab">왜?${errTag('why')}</div><div class="why"><button class="b" data-why="-1" aria-label="이전 이유">◀</button><span class="r ${drawer.reason < 0 ? 'none' : ''} ${drawer.reason >= 0 && R[drawer.reason].length > 11 ? 'long' : ''}">${drawer.reason < 0 ? '선택하기' : R[drawer.reason]}</span><button class="b" data-why="1" aria-label="다음 이유">▶</button></div>
   <input class="memo" id="dw-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(drawer.memo)}">`;
 }
 function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${Math.floor(mi / 12) + 1}년차 ${mi % 12 + 1}월`; }
@@ -487,21 +498,26 @@ function drawDrawer() {
   d.max = 0; d.span = false;
   if (A === '예금' || A === '적금') {
     const dep = A === '예금', list = dep ? s.deposits : s.savings;
-    const holds = list.map((x, k) => dep
-      ? `<span class="hold">${won(x.amt)} · 연 ${x.rate}% · 만기 ${ymLabel(x.maturity)}<button data-cancel="${k}">중도 해지</button></span>`
-      : `<span class="hold">매달 ${won(x.monthly)} · ${x.paid.length}/12회차${x.plan ? ' · 돈 계획' : ''}<button data-cancel="${k}">중도 해지</button></span>`).join('');
+    const byMat = arr => arr.map((x, k) => [x, k]).sort((a, b) => (a[0].maturity < b[0].maturity ? -1 : a[0].maturity > b[0].maturity ? 1 : a[1] - b[1]));
+    const holds = byMat(list).map(([x, k]) => `<button class="hold pick ${d.sel === k ? 'on' : ''}" data-pick="${k}">${dep
+      ? `${won(x.amt)} · 연 ${x.rate}% · 만기 ${ymLabel(x.maturity)}`
+      : `매달 ${won(x.monthly)} · ${x.paid.length}/12회차${x.plan ? ' · 돈 계획' : ''}`}</button>`).join('');
     if (buy) {
       c1 = `<div class="dw-lab">상품</div><div class="pbox">${dep ? '1년 정기예금' : '1년 정기적금'}</div><div class="dw-info">연 ${dep ? m.dep : m.sav}% · ${dep ? '1년 고정' : '12회'}</div>`;
       c2 = moneyCol(dep ? '얼마?' : '매달 얼마?'); act = dep ? '넣기 ▶' : '가입 ▶';
       if (list.length) row = `<span class="k">가입 중</span><span class="sum">${list.length}개 · ${dep ? `합계 ${won(list.reduce((a, x) => a + x.amt, 0))}` : `매달 합계 ${won(list.reduce((a, x) => a + x.monthly, 0))}`}</span><button class="sum-go" data-totab="1">해지 탭에서 보기 ▶</button>`;
     } else {
       d.span = true;   // 목록은 왼쪽 두 칸을 합쳐서, 많으면 그 안에서 스크롤
-      c1 = `<div class="dw-lab">가입 중${list.length ? ` ${list.length}개` : ''}</div><div class="hlist">${holds || '<span class="dw-info">가입한 게 없어요</span>'}</div>`;
-      row = `<span class="info">중도 해지하면 약정 이자의 절반만 받아요. 해지할 것 옆의 버튼을 눌러요.</span>`;
+      if (d.sel != null && !list[d.sel]) d.sel = null;
+      c1 = `<div class="dw-lab">가입 중${list.length ? ` ${list.length}개 · 해지할 것을 골라요` : ''}${errTag('prod')}</div><div class="hgrid">${holds || '<span class="dw-info">가입한 게 없어요</span>'}</div>`;
+      row = d.sel != null
+        ? `<span class="info">중도 해지하면 ${won(dep ? g.depositCancelValue(d.sel) : g.savingsCancelValue(d.sel))}을 받아요. (약정 이자의 절반, 세금 뺀 값)</span>`
+        : `<span class="info">중도 해지하면 약정 이자의 절반만 받아요.</span>`;
+      if (list.length) act = '중도 해지 ▶';
     }
   } else if (A === '채권') {
     if (!d.prod || m.bond[d.prod] == null) d.prod = 'gov3';
-    const holds = s.bonds.map((b, k) => `<span class="hold">${BOND_TYPES[b.type].name} ${won(b.face)} · 연 ${b.rate}% · 만기 ${ymLabel(b.maturity)}<button data-cancel="${k}">팔기 ${won(g.bondValue(b))}</button></span>`).join('');
+    const holds = s.bonds.map((x, k) => [x, k]).sort((a, b) => (a[0].maturity < b[0].maturity ? -1 : a[0].maturity > b[0].maturity ? 1 : a[1] - b[1])).map(([b, k]) => `<button class="hold pick ${d.sel === k ? 'on' : ''}" data-pick="${k}">${BOND_TYPES[b.type].name} ${won(b.face)} · 연 ${b.rate}% · 만기 ${ymLabel(b.maturity)}</button>`).join('');
     if (buy) {
       c1 = `<div class="dw-lab">종류${errTag('prod')}</div><div class="chips two">${Object.entries(BOND_TYPES).map(([k, b]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${m.bond[k] == null ? 'disabled title="2000년 10월부터 있어요"' : ''}>${b.name}<small>${m.bond[k] != null ? '연 ' + m.bond[k] + '%' : '아직 없음'}</small></button>`).join('')}</div><div class="dw-info">산 달 금리로 고정 · 이자 6개월마다</div>`;
       c2 = moneyCol('얼마?'); act = '사기 ▶';
@@ -509,8 +525,10 @@ function drawDrawer() {
       if (s.bonds.length) row = `<span class="k">가진 채권</span><span class="sum">${s.bonds.length}개 · 산 금액 ${won(s.bonds.reduce((a, b) => a + b.face, 0))} · 지금 팔면 ${won(s.bonds.reduce((a, b) => a + g.bondValue(b), 0))}</span><button class="sum-go" data-totab="1">팔기 탭에서 보기 ▶</button>`;
     } else {
       d.span = true;
-      c1 = `<div class="dw-lab">가진 채권${s.bonds.length ? ` ${s.bonds.length}개` : ''}</div><div class="hlist">${holds || '<span class="dw-info">가진 채권이 없어요</span>'}</div>`;
-      row = `<span class="info">지금 시장 금리로 다시 계산한 값에 팔아요. 팔 채권 옆의 버튼을 눌러요.</span><span class="warn">⚠ ${RISK_WARN.bond}</span>`;
+      if (d.sel != null && !s.bonds[d.sel]) d.sel = null;
+      c1 = `<div class="dw-lab">가진 채권${s.bonds.length ? ` ${s.bonds.length}개 · 팔 것을 골라요` : ''}${errTag('prod')}</div><div class="hgrid">${holds || '<span class="dw-info">가진 채권이 없어요</span>'}</div>`;
+      row = `<span class="info">${d.sel != null ? `지금 팔면 ${won(g.bondValue(s.bonds[d.sel]))}을 받아요. (지금 시장 금리로 다시 계산한 값)` : '지금 시장 금리로 다시 계산한 값에 팔아요.'}</span><span class="warn">⚠ ${RISK_WARN.bond}</span>`;
+      if (s.bonds.length) act = '팔기 ▶';
     }
   } else if (A === '금') {
     const gm = goldMethod(g.step.ym);
@@ -546,7 +564,7 @@ function drawDrawer() {
     if (!d.prod || !avail[d.prod]) d.prod = 'fund';
     c1 = `<div class="dw-lab">종류</div><div class="chips">${Object.entries(prods).map(([k, n]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${avail[k] ? '' : 'disabled title="아직 상장 전"'}>${n}</button>`).join('')}</div>`;
     if (d.prod === 'fund') {
-      c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
+      c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 보수 연 ${fundFee(g.step.ym)}% · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
       c2 = moneyCol('얼마?');
     } else {
       const p = d.prod === 'lev' ? g.levPx : g.etfPx, h = s[d.prod];
@@ -575,8 +593,8 @@ function drawDrawer() {
 }
 function bindDrawer(H) {
   const d = drawer, redraw = () => drawDrawer();
-  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.err = null; d.reason = -1; redraw(); });
-  H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.err = null; d.reason = -1; redraw(); });
+  H.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.tab = +b.dataset.tab; d.qty = 0; d.prod = null; d.sel = null; d.hgScroll = 0; d.err = null; d.reason = -1; redraw(); });
+  H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.sel = null; d.hgScroll = 0; d.err = null; d.reason = -1; redraw(); });
   H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.err = null; redraw(); });
   H.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { d.asset = b.dataset.asset; d.prod = null; d.qty = 0; d.err = null; d.reason = -1; redraw(); });   // 멈춤 창: 주식 ↔ 지수 투자
   H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { const k = +b.dataset.why; d.reason = (d.reason + 1 + k + 6) % 6 - 1; if (d.err && d.err.f === 'why') d.err = null; redraw(); });
@@ -586,12 +604,8 @@ function bindDrawer(H) {
   const amt = H.querySelector('#dw-amt'); if (amt) { amt.oninput = () => { const dg = amt.value.replace(/[^0-9]/g, ''); amt.value = dg ? '₩' + (+dg).toLocaleString('ko-KR') : ''; d.qty = Math.max(0, Math.floor((+amt.value.replace(/[^0-9]/g, '') || 0) / 10000) * 10000); }; amt.onchange = () => { if (drawer === d) redraw(); }; }
   H.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = b.dataset.q; d.qty = q === 'max' ? d.max : Math.min(Math.max(0, d.qty + +q), d.max); redraw(); });
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { qty.value = qty.value.replace(/[^0-9]/g, ''); d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
-  H.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
-    if (!whyOk(d.reason, d.memo)) { d.err = { f: 'why', m: '이유를 고르거나 메모를 적어 주세요.' }; redraw(); return; }
-    const k = +b.dataset.cancel, w = whyNow();
-    if (d.asset === '예금') G.depositCancel(k, w); else if (d.asset === '적금') G.savingsCancel(k, w); else G.bondSell(k, w);
-    finishTrade();
-  });
+  const hg = H.querySelector('.hgrid'); if (hg) { hg.scrollTop = d.hgScroll || 0; hg.onscroll = () => { d.hgScroll = hg.scrollTop; }; }   // 다시 그려도 스크롤 위치 그대로
+  H.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = +b.dataset.pick; d.sel = d.sel === k ? null : k; if (d.err && d.err.f === 'prod') d.err = null; redraw(); });   // 해지·팔 것 고르기 (다시 누르면 취소)
   const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
 }
 // 이유를 안 골라도 메모를 적었으면 '기타'로 기록 (메모가 곧 이유)
@@ -599,6 +613,12 @@ function whyOk(reason, memo) { return reason >= 0 || memo.trim() !== ''; }
 function whyNow() { return { reason: drawer.reason < 0 ? '기타' : REASON_SETS[reasonSet(drawer.asset, drawer.tab)][drawer.reason], memo: drawer.memo.trim() }; }
 function doTrade() {
   const d = drawer, g = G, buy = d.tab === 0, w = whyNow(), q = d.qty;
+  if (!buy && ['예금', '적금', '채권'].includes(d.asset)) {   // 목록에서 고른 것 해지·팔기
+    if (d.sel == null) { d.err = { f: 'prod', m: d.asset === '채권' ? '팔 채권을 골라 주세요.' : '해지할 것을 골라 주세요.' }; drawDrawer(); return; }
+    if (!whyOk(d.reason, d.memo)) { d.err = { f: 'why', m: '이유를 고르거나 메모를 적어 주세요.' }; drawDrawer(); return; }
+    if (d.asset === '예금') g.depositCancel(d.sel, w); else if (d.asset === '적금') g.savingsCancel(d.sel, w); else g.bondSell(d.sel, w);
+    finishTrade(); return;
+  }
   if (!q) { d.err = { f: 'qty', m: '숫자를 입력해 주세요.' }; drawDrawer(); return; }
   if ((d.asset === '주식' || d.asset === '빚투') && !d.prod) { d.err = { f: 'prod', m: '종목을 골라 주세요.' }; drawDrawer(); return; }
   if (!whyOk(d.reason, d.memo)) { d.err = { f: 'why', m: '이유를 고르거나 메모를 적어 주세요.' }; drawDrawer(); return; }
@@ -629,7 +649,8 @@ function openPause(p) {
     const idx = st.ym < '2005-11' ? '종합주가지수' : '코스피';
     lead = `${idx}가 최고점보다 <span class="inv">${pct < 0 ? '−' : '+'}${Math.abs(pct).toFixed(1)}%</span> 내려왔어요`;
     let pk = st.mi; for (let k = st.mi - 1; k >= 0; k--) if (Math.abs(g.months[k].kospi - p.peak) < 0.01) { pk = k; break; }
-    fromIdx = g.history.findIndex(h => h.mi >= pk);
+    fromIdx = g.history.findIndex(h => h.mi === pk && g.steps[h.i].last);   // 최고점 달이 주 단위로 진행된 달이면 그달 마지막 주(= 월말 종가 = 최고점)부터
+    if (fromIdx < 0) fromIdx = g.history.findIndex(h => h.mi >= pk);
   } else {
     const ev = g.eventById(p.event); lead = esc(ev ? ev.text : '');
     fromIdx = g.history.findIndex(h => h.mi >= Math.max(0, st.mi - 12));
@@ -653,8 +674,8 @@ function drawPause() {
     <div class="pm-b">
       <div class="pm-lead">${c.lead}</div>
       <div class="pm-r1">
-        <div class="pm-graph">${p.kind === 'drop' ? miniGraph(H, 'idx') : miniGraph(H)}</div>
-        <div class="pm-news"><span class="l">오늘의 뉴스</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
+        <div class="pm-graph">${miniGraph(H, pauseGraphMode(p))}</div>
+        <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? '<button class="nw-open" id="pm-art">🔍 기사 보기</button>' : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
       <div class="pm-r2 ${principle ? '' : 'np'}">
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
@@ -672,22 +693,35 @@ function drawPause() {
       <div id="pextra"><div class="pm-empty">위에서 하나를 고르면 여기에서 이유를 적고 확정해요</div></div>
     </div>`;
   $$('#pause-box [data-pa]').forEach(b => b.onclick = () => pauseAct(b.dataset.pa));
+  const pa = $('#pm-art'); if (pa) pa.onclick = () => openArticle(head);
   if (c.decision === 'hold' || c.decision === 'all') drawConfirm();
 }
-// 멈춤 창 그래프: 사건 멈춤은 내 총자산(1년 전부터), 하락 멈춤은 종합주가지수(코스피)를 최고점부터
+// 멈춤 창 그래프: 멈춘 이유에 맞는 그래프 (내 총자산 대신)
+//  하락 멈춤 → 종합주가지수(코스피), 최고점부터 / 종목 사건 → 그 종목 주가, 1년 전부터 / 코스닥 사건 → 코스닥 / 지수·시장 사건 → 종합주가지수(코스피)
+function pauseGraphMode(p) {
+  if (p.kind === 'drop') return { k: 'kospi', from: '최고점' };
+  const ev = G.eventById(p.event) || {};
+  if (ev.graph === 'gold') return { k: 'gold', from: '1년 전' };
+  if (ev.stock && G.stockNames.includes(ev.stock)) return { k: 'stock', name: ev.stock, from: '1년 전' };
+  if (/코스닥/.test(ev.text || '')) return { k: 'kosdaq', from: '1년 전' };
+  return { k: 'kospi', from: '1년 전' };
+}
 function miniGraph(H, mode) {
-  const idx = mode === 'idx';
-  const W = 625, Hh = 124, X0 = 12, X1 = W - 14, Y0 = idx ? 32 : 14, Y1 = Hh - 12, TY = 16;
-  const val = h => idx ? G.steps[h.i].px.kospi : h.total;
+  const idxName = G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
+  const val = mode ? (h => { const px = G.steps[h.i].px; return mode.k === 'gold' ? G.months[h.mi].gold_g : mode.k === 'stock' ? (px.stocks || {})[mode.name] : px[mode.k]; }) : (h => h.total);
+  const n0 = H.length; H = H.filter(h => { const v = val(h); return v != null && !isNaN(v); });
+  const from = mode && H.length < n0 ? '상장 뒤 첫 값' : mode && mode.from;   // 1년 전엔 아직 상장 전이던 종목
   const V = H.map(val);
+  const W = 625, Hh = 124, X0 = 12, X1 = W - 14, Y0 = mode ? 32 : 14, Y1 = Hh - 12, TY = 16;
   const mx = Math.max(...V), mn = Math.min(...V), pad = (mx - mn) * 0.1 || mx * 0.05;
   const X = k => X0 + (X1 - X0) * k / Math.max(H.length - 1, 1), Y = v => Y1 - (Y1 - Y0) * (v - mn + pad) / (mx - mn + 2 * pad);
   const pts = V.map((v, k) => `${X(k)},${Y(v)}`).join(' ');
-  const title = idx ? (G.step.ym < '2005-11' ? '종합주가지수' : '코스피') : '내 총자산';
-  const n = V.length - 1, col = idx ? '#1f6feb' : '#1f2328';
-  const fmt2 = v => v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const marks = idx ? `<circle cx="${X(0)}" cy="${Y(V[0])}" r="5" fill="${col}"/><text x="${X(0) + 2}" y="${Y(V[0]) - 10}" font-size="12" font-weight="700" fill="#4b535d">최고점 ${fmt2(V[0])}</text><text x="${X(n) - 14}" y="${Math.min(Y(V[n]) + 26, Y1 + 8)}" text-anchor="end" font-size="13" font-weight="800" fill="${col}">지금 ${fmt2(V[n])}</text>` : '';
-  return `<svg viewBox="0 0 ${W} ${Hh}"><text x="${idx ? X1 : X0}" y="${TY}" text-anchor="${idx ? 'end' : 'start'}" font-size="12" font-weight="700" fill="#4b535d">${title}</text>${marks}<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(n)}" cy="${Y(V[n])}" r="7" fill="#fff" stroke="${col}" stroke-width="3"/></svg>`;
+  const title = !mode ? '내 총자산' : mode.k === 'gold' ? '금 1g 가격' : mode.k === 'stock' ? `${mode.name} 주가` : mode.k === 'kosdaq' ? '코스닥' : idxName;
+  const n = V.length - 1, col = mode ? '#1f6feb' : '#1f2328';
+  const f = v => mode.k === 'stock' || mode.k === 'gold' ? won(v) : v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rise = V.slice(1, Math.max(2, Math.ceil(V.length / 3))).some(v => v > V[0]), sy = rise && Y(V[0]) + 20 <= Hh - 4 ? Y(V[0]) + 20 : Y(V[0]) - 10;   // 처음 값 글자: 선이 올라가면 점 아래, 내려가면 점 위
+  const marks = mode ? `<circle cx="${X(0)}" cy="${Y(V[0])}" r="5" fill="${col}"/><text x="${X(0) + 2}" y="${sy}" font-size="12" font-weight="700" fill="#4b535d">${from} ${f(V[0])}</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${Hh}"><text x="${mode ? X1 : X0}" y="${TY}" text-anchor="${mode ? 'end' : 'start'}" font-size="12" font-weight="700" fill="#4b535d">${title}${mode ? `<tspan dx="8" font-size="14" font-weight="800" fill="${col}">지금 ${f(V[n])}</tspan>` : ''}</text>${marks}<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(n)}" cy="${Y(V[n])}" r="7" fill="#fff" stroke="${col}" stroke-width="3"/></svg>`;
 }
 function pauseAct(a) {
   const c = pauseCtx;
@@ -719,7 +753,7 @@ function drawConfirm() {
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
     <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
-    <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 고르거나 메모를 적어 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
+    <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 고르거나 메모를 적어 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''} ${c.reason >= 0 && R[c.reason].length > 11 ? 'long' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
   if (!hold) {   // 팔 것이 많아 칸을 넘치면 목록 글자를 한 단계씩 줄임 (창 크기는 고정)
     const box = $('#pextra > .drawer'), info = $('#pextra .dw-info');
@@ -751,6 +785,66 @@ function closePause() {
   $('#ov-pause').hidden = true; pauseCtx = null; drawer = null;
   render(); doneModal();
 }
+
+/* ---------- 기사 본문 창 ---------- */
+// 실제 기사 내용을 다시 쓴 본문 + 어려운 말 형광펜(마우스를 올리면 풀이). 시나리오마다 그 시절 뉴스 모양.
+const PAPER = { S1: '타임슬립일보', S2: '타임슬립 뉴스', S3: '타임슬립 뉴스' };
+function articleBody(t) {
+  const G2 = DATA.events.glossary || {};
+  return esc(t).replace(/\{\{(.+?)\}\}/g, (m, w) => G2[w] ? `<span class="term" tabindex="0" data-tip="${esc(G2[w])}"><i class="hl"></i>${w}<i class="hr"></i></span>` : w);
+}
+function openArticle(ev) {
+  if (!ev || !ev.body) return;
+  const g = G, sc = g.sc, when = g.label();
+  const H = g.history.slice(-13);
+  const mode = ev.graph === 'gold' ? { k: 'gold', from: '1년 전' } : ev.stock && g.stockNames.includes(ev.stock) ? { k: 'stock', name: ev.stock, from: '1년 전' } : { k: 'kospi', from: '1년 전' };
+  const fig = H.length > 1 ? `<figure class="a-fig">${miniGraph(H, mode)}<figcaption>그래프: 최근 1년 ${mode.k === 'gold' ? '금 1g 가격 (달마다 평균)' : (mode.k === 'stock' ? mode.name + ' 주가' : (g.step.ym < '2005-11' ? '종합주가지수' : '코스피')) + ` | 끝 점은 ${g.step.w ? '이번 주' : '이번 달'} 마지막 거래일`}</figcaption></figure>` : '';
+  const body = articleBody(ev.body);
+  const head = esc(ev.text);
+  const A = $('#art');
+  A.className = 'art a-' + sc;
+  if (sc === 'S1') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
+    <div class="a-mast"><span class="a-name">${PAPER.S1}</span><span class="a-date">${when}</span></div>
+    <div class="a-sec">경제</div><h2 class="a-h">${head}</h2>${fig}<div class="a-body">${body}</div>
+    <div class="a-note">형광펜 친 말에 마우스를 올리면 뜻이 나와요.</div>`;
+  else if (sc === 'S2') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
+    <div class="a-top"><b>${PAPER.S2}</b><span>뉴스 홈 &gt; 경제 &gt; 증권</span></div>
+    <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>
+    <div class="a-note">파랗게 칠한 말에 마우스를 올리면 뜻이 나와요.</div>`;
+  else A.innerHTML = `<div class="a-phone">
+    <div class="a-status"><span class="a-clock" id="a-clock">${phoneClock()}</span><span class="a-island"></span><span class="a-ico"><i class="sig"></i><i class="bat"></i></span></div>
+    <div class="a-bar"><button class="a-back" id="a-x" title="닫기" aria-label="닫기">‹</button><b>${PAPER.S3}</b><span class="a-more">⋯</span></div>
+    <div class="a-scroll"><div class="a-sec">경제</div><h2 class="a-h">${head}</h2><div class="a-meta">${when}</div>${fig}<div class="a-body">${body}</div></div>
+    <div class="a-home"></div></div>`;
+  $('#a-x').onclick = closeArticle;
+  // 풀이 말풍선: 창 밖으로 잘리지 않게 화면 기준(fixed)으로 띄움. 마우스를 올리거나 누르면(터치) 보임
+  A.querySelectorAll('.term').forEach(t => {
+    t.onmouseenter = t.onfocus = () => showTip(t);
+    t.onmouseleave = t.onblur = hideTip;
+    t.onclick = e => { e.stopPropagation(); if ($('#art-tip').dataset.for === t.textContent && !$('#art-tip').hidden) hideTip(); else showTip(t); };
+  });
+  A.onscroll = hideTip; const sc2 = A.querySelector('.a-scroll'); if (sc2) sc2.onscroll = hideTip;
+  $('#ov-article').onclick = e => { if (e.target.id === 'ov-article') closeArticle(); };
+  clearInterval(clockTimer); clockTimer = sc === 'S3' ? setInterval(() => { const c = $('#a-clock'); if (c) c.textContent = phoneClock(); }, 5000) : null;
+  $('#ov-article').hidden = false; syncTimeUI();
+}
+// S3 휴대폰 상태 표시줄 시계: 플레이하는 사람의 지금 시각 (기기 설정이 24시간제면 24시간제)
+function phoneClock() {
+  const d = new Date(), h24 = (Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || 'h12').startsWith('h2');
+  const h = h24 ? d.getHours() : (d.getHours() % 12 || 12);
+  return `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+let clockTimer = null;
+function closeArticle() { clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI(); }
+function showTip(t) {
+  const tip = $('#art-tip'), r = t.getBoundingClientRect();
+  tip.textContent = t.dataset.tip; tip.dataset.for = t.textContent; tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
+  let y = r.top - h - 10; if (y < 8) y = r.bottom + 12;   // 위에 자리가 없으면 아래에
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { const tip = $('#art-tip'); if (tip) tip.hidden = true; }
 
 /* ---------- 만기 · 올해 돈 계획 ---------- */
 function smallModal(html) { $('#small-box').className = 'sm'; $('#small-box').innerHTML = html; $('#ov-small').hidden = false; }
