@@ -807,12 +807,10 @@ function openArticle(ev) {
   A.className = 'art a-' + sc;
   if (sc === 'S1') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-mast"><span class="a-name">${PAPER.S1}</span><span class="a-date">${when}</span></div>
-    <div class="a-sec">경제</div><h2 class="a-h">${head}</h2>${fig}<div class="a-body">${body}</div>
-    <div class="a-note">형광펜 친 말에 마우스를 올리면 뜻이 나와요.</div>`;
+    <div class="a-sec">경제</div><h2 class="a-h">${head}</h2>${fig}<div class="a-body">${body}</div>`;
   else if (sc === 'S2') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-top"><b>${PAPER.S2}</b><span>뉴스 홈 &gt; 경제 &gt; 증권</span></div>
-    <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>
-    <div class="a-note">파랗게 칠한 말에 마우스를 올리면 뜻이 나와요.</div>`;
+    <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>`;
   else A.innerHTML = `<div class="a-phone">
     <div class="a-status"><span class="a-clock" id="a-clock">${phoneClock()}</span><span class="a-island"></span><span class="a-ico"><i class="sig"></i><i class="bat"></i></span></div>
     <div class="a-bar"><button class="a-back" id="a-x" title="닫기" aria-label="닫기">‹</button><b>${PAPER.S3}</b><span class="a-more">⋯</span></div>
@@ -839,12 +837,15 @@ function phoneClock() {
 let clockTimer = null;
 function closeArticle() { clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI(); }
 function showTip(t) {
-  const tip = $('#art-tip'), r = t.getBoundingClientRect();
+  // 게임 화면(#stage)은 창 크기에 맞춰 scale()로 키우거나 줄임 → 그 안의 position:fixed는 화면이 아니라 #stage 기준이 됨.
+  // 그래서 화면 좌표(getBoundingClientRect)를 #stage 안 좌표로 바꿔서 둠 (배율 k로 나눔). 1280 폭에서만 맞던 문제 (12/03)
+  const tip = $('#art-tip'), st = $('#stage'), S = st.getBoundingClientRect(), k = S.width / st.offsetWidth || 1, r = t.getBoundingClientRect();
   tip.textContent = t.dataset.tip; tip.dataset.for = t.textContent;
-  tip.style.left = '0px'; tip.style.top = '0px'; tip.hidden = false;   // 먼저 왼쪽 위에 두고 재야 줄바꿈이 실제와 같아짐 (오른쪽 끝에서 재면 좁게 접혀 높이가 커짐)
-  const w = tip.offsetWidth, h = tip.offsetHeight, cx = r.left + r.width / 2;
-  let x = cx - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
-  let y = r.top - h - 9, below = false; if (y < 8) { y = r.bottom + 9; below = true; }   // 바로 위에, 자리가 없으면 바로 아래에
+  tip.style.left = '0px'; tip.style.top = '0px'; tip.hidden = false;   // 먼저 왼쪽 위에 두고 재야 줄바꿈이 실제와 같아짐
+  const w = tip.offsetWidth, h = tip.offsetHeight;   // #stage 안 크기
+  const L = (r.left - S.left) / k, T = (r.top - S.top) / k, B = (r.bottom - S.top) / k, cx = L + r.width / k / 2;
+  let x = cx - w / 2; x = Math.max(8, Math.min(x, st.offsetWidth - w - 8));
+  let y = T - h - 9, below = false; if (y < 8) { y = B + 9; below = true; }   // 용어 바로 위에, 자리가 없으면 바로 아래에
   tip.classList.toggle('below', below); tip.style.setProperty('--ax', (cx - x) + 'px');   // 꼬리가 용어를 가리키게
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }

@@ -433,10 +433,21 @@ GLOSS={
 # 12/03 3차 본문 + 그날 지수 문장 (데이터 10번, 전 거래일 대비)
 import csv as _csv, os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from bodies2 import L as L2, GLOSS2
+from bodies2 import L as L2, GLOSS2, AUTO
 GLOSS.update(GLOSS2)
 _K=[(r[0],float(r[4])) for r in list(_csv.reader(open('/home/claude/data_raw/10_코스피_1998-2026.csv',encoding='utf-8-sig')))[1:] if r[4]]
 _KI={d:i for i,(d,v) in enumerate(_K)}
+def autoMark(b):
+    import re as _re
+    for w in sorted(AUTO,key=len,reverse=True):
+        if '{{'+w+'}}' in b: continue
+        parts=_re.split(r'(\{\{.+?\}\})',b)   # 이미 표시된 말 안은 건드리지 않음
+        for k,pt in enumerate(parts):
+            if pt.startswith('{{'): continue
+            j=pt.find(w)
+            if j>=0: parts[k]=pt[:j]+'{{'+w+'}}'+pt[j+len(w):]; break
+        b=''.join(parts)
+    return b
 def idxLine(d):
     i=_KI.get(d)
     if i is None or i==0: return ''
@@ -450,6 +461,7 @@ for sc in out:
         elif e.get('id') in L2 and e.get('type')=='news':
             t=L2[e['id']]; lead,withData=t[0],t[1]; tail=t[2] if len(t)>2 else ''
             e['body']=lead+(' '+idxLine(e['date']) if withData and idxLine(e['date']) else '')+(' '+tail if tail else '')
+        if e.get('body'): e['body']=autoMark(e['body'])
 NM={1: '준호', 2: '민수', 3: '현우', 4: '지은', 5: '지현', 6: '민석', 8: '성민', 9: '지훈', 10: '고모', 11: '정훈', 12: '은정', 13: '수진', 14: '수빈', 15: '예진', 17: '성훈'}
 json.dump({'events':out,'glossary':GLOSS,'friends':{k:{'emoji':v[0],'label':v[1],'name':NM[k]} for k,v in FR.items()}},open(_out(),'w'),ensure_ascii=False,indent=0)
 for sc,v in out.items(): print(sc,len(v),{t:sum(1 for e in v if e['type']==t) for t in ('news','rumor','disclosure','alert','friend')})
