@@ -46,7 +46,7 @@ function analyze(g) {
     else kind = 'hold';
     const mx = g.mixMonthly[r.mi] || g.mix();
     const topNow = Object.entries(mx).sort((a, b) => b[1] - a[1])[0][0];
-    const idx = g.sc === 'S1' && M[r.mi].ym < '2005-11' ? '종합주가지수' : '코스피';   // 2005-11-01 이름 바뀜
+    const idx = M[r.mi].ym < '2005-11' ? '종합주가지수' : '코스피';   // 2005-11-01 이름 바뀜
     const when = `${g.realYear(r.mi)}년 ${r.mi % 12 + 1}월 ${idx} ${pct < 0 ? '−' : '+'}${Math.abs(pct).toFixed(0)}%`;
     const tail = { calm: `당신의 돈은 대부분 ${topNow}에 있어 흔들리지 않았어요`, hold: '당신은 팔지 않고 그대로 두었어요', buy: '당신은 더 샀어요', escape: '당신은 팔고 빠져나왔어요', forced: '빚투로 버티다 반대매매를 당했어요' }[kind];
     const desc = { calm: `돈이 대부분 ${topNow}에 있어 하락에 흔들리지 않았어요.`, hold: '떨어져도 팔지 않고 그대로 두었어요.', buy: '떨어졌을 때 오히려 더 샀어요.', escape: '떨어지자 팔고 빠져나왔어요.', forced: '빚투로 버티다 강제로 팔렸어요(반대매매).' }[kind];   // 일기장 노란 카드의 짧은 설명

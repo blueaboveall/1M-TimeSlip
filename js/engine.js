@@ -23,11 +23,12 @@ const BOND_TYPES = {
   aa3:   { name: '우량회사채 3년', years: 3,  risk: 2 },
   bbb3:  { name: '위험회사채 3년', years: 3,  risk: 3 },
 };
-const BLUE_CHIPS = ['A반도체', 'B자동차'];       // 우량주 (위험 점수 4), 나머지는 테마주 (5)
+const BLUE_CHIPS = { S1: ['A반도체', 'B자동차'], S2: ['A반도체', 'B자동차'], S3: ['A반도체', 'G플랫폼'] };   // 시나리오별 우량주 (위험 점수 4), 나머지는 테마주 (5)
 /* 빚투 보증금률 (내 돈 비율)
    ~1999.12 법으로 40% 고정, 1999.12.10부터 증권사 자율 (한국경제 1999-12-02, 자본시장연구원 2022)
    2007년 대우증권 164종목 30%→40% (한국일보 2007-06-22), 2008년부터 법정 최저 40% (한국일보 2007-12-03)
-   S1(1998~2007)은 40% 🔧 (2000~2006 실제 증권사 비율은 못 찾음). 2008년 이후는 S2·S3를 열 때 확인 ⚠️ */
+   S1(1998~2007)은 40% 🔧 (2000~2006 실제 증권사 비율은 못 찾음).
+   2008년부터 45% 🔧: 법정 최저 40%·담보유지비율 140%, 증권사 약관은 대개 45%·140% (삼성증권·한국투자증권 신용거래 안내) */
 function marginOwnAt(ym) { return ym < '2008-01' ? 0.40 : 0.45; }
 const MARGIN_ETF = '지수 ETF';                    // 빚투로 살 수 있는 ETF
 const ETF_MARGIN_FROM = '2002-12-23';             // ETF 신용거래 시작 (대우증권, 한국일보 2002-12)
@@ -50,8 +51,16 @@ function interestTax(ym) {
   if (ym < '2005-01') return 0.165;
   return 0.154;
 }
-/* 증권거래세: 1996~2019.5 코스피·코스닥 0.3% (농특세 포함). S1 전 기간 0.3% */
-function stockTax(ym) { return ym < '2019-06' ? 0.003 : 0.0025; }
+/* 증권거래세 (코스피는 농특세 0.15% 포함, 코스닥은 거래세만. 두 시장 합계가 같음)
+   ~2019.5 0.3% → 2019.6 0.25% → 2021 0.23% → 2023 0.20% → 2024 0.18% → 2025 0.15% (노컷뉴스·머니투데이 2025-07-31) */
+function stockTax(ym) {
+  if (ym < '2019-06') return 0.003;
+  if (ym < '2021-01') return 0.0025;
+  if (ym < '2023-01') return 0.0023;
+  if (ym < '2024-01') return 0.002;
+  if (ym < '2025-01') return 0.0018;
+  return 0.0015;
+}
 /* 금: ~2003.6 골드바(살 때 +10%), 2003.7~2014.2 금통장(2010.12부터 판 이익의 15.4%), 2014.3~ KRX 금계좌 */
 function goldMethod(ym) {
   if (ym < '2003-07') return { name: '골드바', buyFee: 0.10, gainTax: 0 };
@@ -184,7 +193,7 @@ class Game {
     s.bonds.forEach(b => add(this.bondValue(b), BOND_TYPES[b.type].risk));
     add(s.gold.g * this.goldPx, 3);
     add(s.fund.units * this.fundPx + s.etf.n * (this.etfPx || 0), 3);
-    this.stockNames.forEach(n => add(s.stocks[n].n * (this.px(n) || 0), BLUE_CHIPS.includes(n) ? 4 : 5));
+    this.stockNames.forEach(n => add(s.stocks[n].n * (this.px(n) || 0), (BLUE_CHIPS[this.sc] || []).includes(n) ? 4 : 5));
     this.marginNames.forEach(n => add(s.margin[n].n * (this.mpx(n) || 0), 6));
     add(s.lev.n * (this.levPx || 0), 6);
     return w ? sum / w : 0;

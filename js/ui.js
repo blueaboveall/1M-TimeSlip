@@ -12,7 +12,7 @@ const MIX_COLOR = { 현금: '#b8c2cc', 예금: '#ffffff', 적금: '#dfe8f3', 채
 let DATA = null, G = null;
 const opt = { sc: 'S1', mode: 'normal' };
 let principle = null, timer = null, running = false, userStop = false, forcedSc = null;
-const OPEN_SC = ['S1'];   // 화면에서 열린 시나리오 (S2·S3를 열면 여기에 추가)
+const OPEN_SC = ['S1', 'S2', 'S3'];   // 화면에서 열린 시나리오 (S2·S3를 열면 여기에 추가)
 let feedItems = [], newsMain = null, newsMore = [], newsSide = [], feedSig = '';
 let toastQ = [], toastBusy = false;
 let drawer = null;
@@ -82,7 +82,7 @@ function bindTitle() {
   segBind('#opt-sc', v => { opt.sc = v; });
   segBind('#opt-mode', v => {
     opt.mode = v;
-    $('#opt-hint').textContent = v === 'fast' && !store.get('played') ? '빠른 모드는 두 번째 플레이에서 추천해요.' : '시제품은 S1만 열려 있어요. 랜덤도 S1로 시작해요.';
+    $('#opt-hint').textContent = v === 'fast' && !store.get('played') ? '빠른 모드는 두 번째 플레이에서 추천해요.' : '랜덤은 S1~S3 중 하나로 시작해요.';
   });
 }
 function segBind(sel, fn) {
@@ -133,7 +133,7 @@ let guideOnly = false;
 function startGame(forceGuide) {
   clearSave();
   guideOnly = !!forceGuide;
-  const sc = forcedSc || (opt.sc === 'random' ? 'S1' : opt.sc);   // 시제품은 S1만. 한 판 더는 forcedSc
+  const sc = forcedSc || (opt.sc === 'random' ? OPEN_SC[Math.floor(Math.random() * OPEN_SC.length)] : opt.sc);   // 한 판 더는 forcedSc
   forcedSc = null;
   G = new Game(DATA, sc, { mode: opt.mode, principle });
   feedItems = []; newsMain = null; newsMore = []; newsSide = []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false;
@@ -203,7 +203,7 @@ function step(first) {
 }
 function pauseHeadline(p) {
   if (p.kind === 'drop') {
-    const pct = (G.kospi / p.peak - 1) * 100, idx = G.step.ym < '2005-11' && G.sc === 'S1' ? '종합주가지수' : '코스피';
+    const pct = (G.kospi / p.peak - 1) * 100, idx = G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
     const ev = G.newsNow().find(e => e.type === 'news');
     return `${idx}가 최고점보다 ${Math.abs(pct).toFixed(1)}% 내려왔어요` + (ev ? ` · ${ev.text}` : '');
   }
@@ -621,7 +621,7 @@ function openPause(p) {
   let lead, fromIdx;
   if (p.kind === 'drop') {
     const pct = (g.kospi / p.peak - 1) * 100;
-    const idx = st.ym < '2005-11' && g.sc === 'S1' ? '종합주가지수' : '코스피';
+    const idx = st.ym < '2005-11' ? '종합주가지수' : '코스피';
     lead = `${idx}가 최고점보다 <span class="inv">${pct < 0 ? '−' : '+'}${Math.abs(pct).toFixed(1)}%</span> 내려왔어요`;
     let pk = st.mi; for (let k = st.mi - 1; k >= 0; k--) if (Math.abs(g.months[k].kospi - p.peak) < 0.01) { pk = k; break; }
     fromIdx = g.history.findIndex(h => h.mi >= pk);
