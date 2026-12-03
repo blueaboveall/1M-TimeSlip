@@ -82,7 +82,7 @@ function bindTitle() {
   segBind('#opt-sc', v => { opt.sc = v; });
   segBind('#opt-mode', v => {
     opt.mode = v;
-    $('#opt-hint').textContent = v === 'fast' && !store.get('played') ? '빠른 모드는 두 번째 플레이에서 추천해요.' : '랜덤은 S1~S3 중 하나로 시작해요.';
+    $('#opt-hint').textContent = v === 'fast' && !store.get('played') ? '빠른 모드는 두 번째 플레이에서 추천해요.' : '';
   });
 }
 function segBind(sel, fn) {
@@ -648,7 +648,7 @@ function drawPause() {
     <div class="pm-b">
       <div class="pm-lead">${c.lead}</div>
       <div class="pm-r1">
-        <div class="pm-graph">${miniGraph(H)}</div>
+        <div class="pm-graph">${p.kind === 'drop' ? miniGraph(H, 'idx') : miniGraph(H)}</div>
         <div class="pm-news"><span class="l">오늘의 뉴스</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
       <div class="pm-r2 ${principle ? '' : 'np'}">
@@ -669,12 +669,20 @@ function drawPause() {
   $$('#pause-box [data-pa]').forEach(b => b.onclick = () => pauseAct(b.dataset.pa));
   if (c.decision === 'hold' || c.decision === 'all') drawConfirm();
 }
-function miniGraph(H) {
-  const W = 625, Hh = 124, X0 = 12, X1 = W - 14, Y0 = 14, Y1 = Hh - 12;
-  const mx = Math.max(...H.map(h => h.total)), mn = Math.min(...H.map(h => h.total)), pad = (mx - mn) * 0.1 || mx * 0.05;
+// 멈춤 창 그래프: 사건 멈춤은 내 총자산(1년 전부터), 하락 멈춤은 종합주가지수(코스피)를 최고점부터
+function miniGraph(H, mode) {
+  const idx = mode === 'idx';
+  const W = 625, Hh = 124, X0 = 12, X1 = W - 14, Y0 = idx ? 32 : 14, Y1 = Hh - 12, TY = 16;
+  const val = h => idx ? G.steps[h.i].px.kospi : h.total;
+  const V = H.map(val);
+  const mx = Math.max(...V), mn = Math.min(...V), pad = (mx - mn) * 0.1 || mx * 0.05;
   const X = k => X0 + (X1 - X0) * k / Math.max(H.length - 1, 1), Y = v => Y1 - (Y1 - Y0) * (v - mn + pad) / (mx - mn + 2 * pad);
-  const pts = H.map((h, k) => `${X(k)},${Y(h.total)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${Hh}"><text x="${X0}" y="${Y0 + 2}" font-size="12" font-weight="700" fill="#4b535d">내 총자산</text><polyline points="${pts}" fill="none" stroke="#1f2328" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(H.length - 1)}" cy="${Y(H[H.length - 1].total)}" r="7" fill="#fff" stroke="#1f2328" stroke-width="3"/></svg>`;
+  const pts = V.map((v, k) => `${X(k)},${Y(v)}`).join(' ');
+  const title = idx ? (G.step.ym < '2005-11' ? '종합주가지수' : '코스피') : '내 총자산';
+  const n = V.length - 1, col = idx ? '#1f6feb' : '#1f2328';
+  const fmt2 = v => v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const marks = idx ? `<circle cx="${X(0)}" cy="${Y(V[0])}" r="5" fill="${col}"/><text x="${X(0) + 2}" y="${Y(V[0]) - 10}" font-size="12" font-weight="700" fill="#4b535d">최고점 ${fmt2(V[0])}</text><text x="${X(n) - 14}" y="${Math.min(Y(V[n]) + 26, Y1 + 8)}" text-anchor="end" font-size="13" font-weight="800" fill="${col}">지금 ${fmt2(V[n])}</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${Hh}"><text x="${idx ? X1 : X0}" y="${TY}" text-anchor="${idx ? 'end' : 'start'}" font-size="12" font-weight="700" fill="#4b535d">${title}</text>${marks}<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(n)}" cy="${Y(V[n])}" r="7" fill="#fff" stroke="${col}" stroke-width="3"/></svg>`;
 }
 function pauseAct(a) {
   const c = pauseCtx;
