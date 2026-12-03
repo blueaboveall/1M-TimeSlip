@@ -57,7 +57,12 @@ async function boot() {
       if ($('#ov-pause').hidden && $('#ov-small').hidden) $('#btn-menu').click();   // 멈춤·돈 계획·결산 창이 떠 있을 때는 열지 않음
       return;
     }
-    if (e.code === 'Space' && $('#scr-game').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); toggleTime(); }
+    if (e.code === 'Space' && $('#scr-game').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      if (!$('#ov-menu').hidden) { $('#menu-resume').click(); return; }   // PAUSE 메뉴가 떠 있으면 스페이스바 = 계속하기
+      if (!$('#ov-quit').hidden) return;                                   // 종료 확인 창에서는 아무것도 안 함
+      toggleTime();
+    }
   });
 }
 const GTAB_OUT = 22;   // 그래프 탭이 게임 화면 바깥으로 나오는 폭
@@ -574,7 +579,7 @@ function bindDrawer(H) {
   H.querySelectorAll('[data-totab]').forEach(b => b.onclick = () => { d.tab = 1; d.qty = 0; d.prod = null; d.err = null; d.reason = -1; redraw(); });
   H.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => { d.prod = b.dataset.prod; d.qty = 0; d.err = null; redraw(); });
   H.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { d.asset = b.dataset.asset; d.prod = null; d.qty = 0; d.err = null; d.reason = -1; redraw(); });   // 멈춤 창: 주식 ↔ 지수 투자
-  H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { const k = +b.dataset.why; d.reason = d.reason < 0 ? (k > 0 ? 0 : 4) : (d.reason + k + 5) % 5; if (d.err && d.err.f === 'why') d.err = null; redraw(); });
+  H.querySelectorAll('[data-why]').forEach(b => b.onclick = () => { const k = +b.dataset.why; d.reason = (d.reason + 1 + k + 6) % 6 - 1; if (d.err && d.err.f === 'why') d.err = null; redraw(); });
   const memo = H.querySelector('#dw-memo'); if (memo) memo.oninput = () => { d.memo = memo.value; if (d.err && d.err.f === 'why' && d.memo.trim()) { d.err = null; const e = H.querySelector('.dw-lab .err'); if (e) e.remove(); } };
   const dx = H.querySelector('.dw-x'); if (dx) dx.onclick = () => { const cb = d.onDone; closeDrawer(); if (cb) cb(false); };
   H.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; d.qty = a === 'all' ? (d.tab ? Math.ceil(G.s.fund.units * G.fundPx) : Math.floor(G.s.cash / 10000) * 10000) : d.qty + +a; redraw(); });   // 팔 때는 가진 펀드 전부
@@ -655,13 +660,13 @@ function drawPause() {
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
         <div class="pm-box"><span class="l">현금</span><span class="v">${won(S.cash)}</span></div>
         ${principle ? `<div class="pm-box y"><span class="l">내 원칙</span><span class="v">"${esc(principleLine(2).slice(2))}"</span></div>` : ''}
-        <div class="pm-box f sc-${g.sc}"><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
+        <div class="pm-box f sc-${g.sc}"><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
       </div>
       ${forcedHere ? '<div class="dw-info" style="color:var(--red);font-size:14px">⚠ 빚투 주식이 담보 부족으로 강제로 팔렸어요.</div>' : ''}
       <div class="pm-acts">
         <button data-pa="hold" class="${c.decision === 'hold' ? 'on' : ''}">그대로</button>
         <button data-pa="some" class="${c.decision === 'some' ? 'on' : ''}" ${stocksHeld || idxHeld ? '' : 'disabled'}>일부 팔기</button>
-        <button data-pa="all" class="${c.decision === 'all' ? 'on' : ''}" ${risky ? '' : 'disabled'} title="주식·빚투·지수 투자를 모두 팔아요">전부 팔기</button>
+        <button data-pa="all" class="${c.decision === 'all' ? 'on' : ''}" ${risky ? '' : 'disabled'} title="주식, 빚투, 지수 투자를 모두 팔아요">전부 팔기</button>
         <button data-pa="buy" class="${c.decision === 'buy' ? 'on' : ''}">더 사기</button>
       </div>
       <div id="pextra"><div class="pm-empty">위에서 하나를 고르면 여기에서 이유를 적고 확정해요</div></div>
@@ -709,14 +714,21 @@ function drawConfirm() {
   const list = riskyList();
   const what = hold
     ? `<div class="cf-t">아무것도 팔거나 사지 않고 그대로 가요.</div>`
-    : `<div class="cf-t">가진 주식·빚투·지수 투자를 지금 가격에 모두 팔아요.</div>
-       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.join(' / ')}</div>`;
+    : `<div class="cf-t">가진 주식, 빚투, 지수 투자를 지금 가격에 모두 팔아요.</div>
+       <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.map((t, k) => `<span style="white-space:nowrap">${esc(t)}${k < list.length - 1 ? ' /' : ''}</span>`).join(' ')}</div>`;
   $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
     <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
     <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 고르거나 메모를 적어 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
-  $$('#pextra [data-w]').forEach(b => b.onclick = () => { const k = +b.dataset.w; c.reason = c.reason < 0 ? (k > 0 ? 0 : 4) : (c.reason + k + 5) % 5; c.err = false; drawConfirm(); });
+  if (!hold) {   // 팔 것이 많아 칸을 넘치면 목록 글자를 한 단계씩 줄임 (창 크기는 고정)
+    const box = $('#pextra > .drawer'), info = $('#pextra .dw-info');
+    for (const [f, lh] of [[12, 1.5], [11.5, 1.4], [11, 1.35], [10.5, 1.3], [10, 1.25]]) {
+      info.style.fontSize = f + 'px'; info.style.lineHeight = lh;
+      if (box.scrollHeight <= box.clientHeight + 1) break;
+    }
+  }
+  $$('#pextra [data-w]').forEach(b => b.onclick = () => { const k = +b.dataset.w; c.reason = (c.reason + 1 + k + 6) % 6 - 1; c.err = false; drawConfirm(); });
   $('#p-memo').oninput = e => { c.memo = e.target.value; if (c.err && c.memo.trim()) { c.err = false; const er = $('#pextra .dw-lab .err'); if (er) er.remove(); } };
   $('#p-ok').onclick = () => {
     if (!whyOk(c.reason, c.memo)) { c.err = true; drawConfirm(); return; }
