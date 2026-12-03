@@ -675,7 +675,7 @@ function drawPause() {
       <div class="pm-lead">${c.lead}</div>
       <div class="pm-r1">
         <div class="pm-graph">${miniGraph(H, pauseGraphMode(p))}</div>
-        <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? '<button class="nw-open" id="pm-art">🔍 기사 보기</button>' : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
+        <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? `<button class="nw-open" id="pm-art" title="기사 보기" aria-label="기사 보기">${NW_ICON}</button>` : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
       <div class="pm-r2 ${principle ? '' : 'np'}">
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
@@ -710,7 +710,7 @@ function miniGraph(H, mode) {
   const idxName = G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
   const val = mode ? (h => { const px = G.steps[h.i].px; return mode.k === 'gold' ? G.months[h.mi].gold_g : mode.k === 'stock' ? (px.stocks || {})[mode.name] : px[mode.k]; }) : (h => h.total);
   const n0 = H.length; H = H.filter(h => { const v = val(h); return v != null && !isNaN(v); });
-  const from = mode && H.length < n0 ? '상장 뒤 첫 값' : mode && mode.from;   // 1년 전엔 아직 상장 전이던 종목
+  const from = mode && H.length < n0 ? '상장 뒤 첫 값' : mode && mode.from === '1년 전' && H.length && H[0].mi > G.step.mi - 12 ? '1년차 1월' : mode && mode.from;   // 1년 전엔 아직 상장 전이던 종목 / 아직 1년이 안 지났으면 시작 달
   const V = H.map(val);
   const W = 625, Hh = 124, X0 = 12, X1 = W - 14, Y0 = mode ? 32 : 14, Y1 = Hh - 12, TY = 16;
   const mx = Math.max(...V), mn = Math.min(...V), pad = (mx - mn) * 0.1 || mx * 0.05;
@@ -787,6 +787,7 @@ function closePause() {
 }
 
 /* ---------- 기사 본문 창 ---------- */
+const NW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.6"/><line x1="14.6" y1="14.6" x2="20.5" y2="20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';   // 기사 보기 버튼: 돋보기만 (글자 없이, 네모 칸 가운데)
 // 실제 기사 내용을 다시 쓴 본문 + 어려운 말 형광펜(마우스를 올리면 풀이). 시나리오마다 그 시절 뉴스 모양.
 const PAPER = { S1: '타임슬립일보', S2: '타임슬립 뉴스', S3: '타임슬립 뉴스' };
 function articleBody(t) {
@@ -798,7 +799,8 @@ function openArticle(ev) {
   const g = G, sc = g.sc, when = g.label();
   const H = g.history.slice(-13);
   const mode = ev.graph === 'gold' ? { k: 'gold', from: '1년 전' } : ev.stock && g.stockNames.includes(ev.stock) ? { k: 'stock', name: ev.stock, from: '1년 전' } : { k: 'kospi', from: '1년 전' };
-  const fig = H.length > 1 ? `<figure class="a-fig">${miniGraph(H, mode)}<figcaption>그래프: 최근 1년 ${mode.k === 'gold' ? '금 1g 가격 (달마다 평균)' : (mode.k === 'stock' ? mode.name + ' 주가' : (g.step.ym < '2005-11' ? '종합주가지수' : '코스피')) + ` | 끝 점은 ${g.step.w ? '이번 주' : '이번 달'} 마지막 거래일`}</figcaption></figure>` : '';
+  const span = H.length && H[0].mi > g.step.mi - 12 ? '1년차 1월부터' : '최근 1년';   // 그림만 봐서는 모르는 것(기간, 무엇의 값인지)만 짧게
+  const fig = H.length > 1 ? `<figure class="a-fig">${miniGraph(H, mode)}<figcaption>${span} ${mode.k === 'gold' ? '금 1g 가격' : mode.k === 'stock' ? mode.name + ' 주가' : (g.step.ym < '2005-11' ? '종합주가지수' : '코스피')}</figcaption></figure>` : '';
   const body = articleBody(ev.body);
   const head = esc(ev.text);
   const A = $('#art');
@@ -838,10 +840,12 @@ let clockTimer = null;
 function closeArticle() { clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI(); }
 function showTip(t) {
   const tip = $('#art-tip'), r = t.getBoundingClientRect();
-  tip.textContent = t.dataset.tip; tip.dataset.for = t.textContent; tip.hidden = false;
-  const w = tip.offsetWidth, h = tip.offsetHeight;
-  let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
-  let y = r.top - h - 10; if (y < 8) y = r.bottom + 12;   // 위에 자리가 없으면 아래에
+  tip.textContent = t.dataset.tip; tip.dataset.for = t.textContent;
+  tip.style.left = '0px'; tip.style.top = '0px'; tip.hidden = false;   // 먼저 왼쪽 위에 두고 재야 줄바꿈이 실제와 같아짐 (오른쪽 끝에서 재면 좁게 접혀 높이가 커짐)
+  const w = tip.offsetWidth, h = tip.offsetHeight, cx = r.left + r.width / 2;
+  let x = cx - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
+  let y = r.top - h - 9, below = false; if (y < 8) { y = r.bottom + 9; below = true; }   // 바로 위에, 자리가 없으면 바로 아래에
+  tip.classList.toggle('below', below); tip.style.setProperty('--ax', (cx - x) + 'px');   // 꼬리가 용어를 가리키게
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
 function hideTip() { const tip = $('#art-tip'); if (tip) tip.hidden = true; }
