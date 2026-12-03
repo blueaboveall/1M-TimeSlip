@@ -498,7 +498,7 @@ input{font-family:inherit}
 .art .a-fig svg{display:block;width:100%;height:auto;background:#fff;border:1px solid #bbb}
 .art .a-fig figcaption{font-size:12px;color:#555;margin-top:4px}
 .art .a-note{margin-top:14px;font-size:12px;color:#666}
-.term{position:relative;cursor:help;outline:none}
+.term{position:relative;cursor:default;outline:none}
 .atip{position:fixed;z-index:200;max-width:280px;padding:8px 10px;background:#1f2328;color:#fff;font:700 13px/1.45 'Noto Sans KR',sans-serif;box-shadow:3px 3px 0 rgba(0,0,0,.25);pointer-events:none}
 /* S1 종이신문: 누런 신문지, 명조, 두 단, 노란 형광펜 */
 .a-S1{width:820px;background:#f3eddc;padding:26px 34px 22px;font-family:'Noto Serif KR','Noto Serif CJK KR','Batang',serif;color:#222}
@@ -532,7 +532,8 @@ input{font-family:inherit}
 .a-S3 .a-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 18px 10px;font-size:17px;border-bottom:1px solid #f0f0f0}
 .a-S3 .a-bar b{font-size:16px}
 .a-S3 .a-bar{padding:2px 14px 8px 6px}
-.a-S3 .a-back{width:44px;height:40px;border:0;background:none;font:400 38px/1 -apple-system,'Noto Sans KR',sans-serif;color:#0a84ff;cursor:pointer;border-radius:10px;padding:0 0 4px}
+.a-S3 .a-back{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;background:none;color:#0a84ff;cursor:pointer;border-radius:10px;padding:0;margin-left:4px}
+.a-S3 .a-back svg{width:22px;height:22px;display:block}
 .a-S3 .a-back:hover{background:#eef4ff}
 .a-S3 .a-more{width:44px;text-align:right;font-size:20px}
 .a-S3 .a-scroll{padding:16px 20px 36px;height:600px;overflow-y:auto;scrollbar-width:none}
@@ -566,3 +567,11 @@ input{font-family:inherit}
 
 .atip::after{content:'';position:absolute;left:var(--ax,50%);top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#1f2328}
 .atip.below::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#1f2328}
+
+/* S3 단톡방 스크롤바: 실제 메신저처럼 하늘색 창 안에 떠 있는 둥근 막대만 (화살표, 바탕 홈 없음). 길이는 쌓인 채팅 양에 따라 브라우저가 정함 */
+@supports not selector(::-webkit-scrollbar){.feed-list.sc-S3,.pm-box.f.sc-S3{scrollbar-width:thin;scrollbar-color:rgba(60,72,88,.38) transparent}}   /* 파이어폭스 */
+.feed-list.sc-S3::-webkit-scrollbar,.pm-box.f.sc-S3::-webkit-scrollbar{width:10px;background:transparent}
+.feed-list.sc-S3::-webkit-scrollbar-track,.pm-box.f.sc-S3::-webkit-scrollbar-track{background:transparent}
+.feed-list.sc-S3::-webkit-scrollbar-thumb,.pm-box.f.sc-S3::-webkit-scrollbar-thumb{background:rgba(60,72,88,.38);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+.feed-list.sc-S3::-webkit-scrollbar-thumb:hover,.pm-box.f.sc-S3::-webkit-scrollbar-thumb:hover{background-color:rgba(60,72,88,.55)}
+.feed-list.sc-S3::-webkit-scrollbar-button,.pm-box.f.sc-S3::-webkit-scrollbar-button{display:none;height:0}

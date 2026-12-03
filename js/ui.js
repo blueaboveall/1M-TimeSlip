@@ -813,7 +813,7 @@ function openArticle(ev) {
     <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>`;
   else A.innerHTML = `<div class="a-phone">
     <div class="a-status"><span class="a-clock" id="a-clock">${phoneClock()}</span><span class="a-island"></span><span class="a-ico"><i class="sig"></i><i class="bat"></i></span></div>
-    <div class="a-bar"><button class="a-back" id="a-x" title="닫기" aria-label="닫기">‹</button><b>${PAPER.S3}</b><span class="a-more">⋯</span></div>
+    <div class="a-bar"><button class="a-back" id="a-x" title="닫기" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${PAPER.S3}</b><span class="a-more">⋯</span></div>
     <div class="a-scroll"><div class="a-sec">경제</div><h2 class="a-h">${head}</h2><div class="a-meta">${when}</div>${fig}<div class="a-body">${body}</div></div>
     <div class="a-home"></div></div>`;
   $('#a-x').onclick = closeArticle;
@@ -995,7 +995,7 @@ const GUIDE = [
   ['#g-mix', '현재 자산 구성', ['내 돈이 지금 어디에 얼마나 있는지 보여줘요.']],
   ['#gtabs', '그래프 고르기', ['왼쪽 탭을 누르면 위 그래프가 바뀌어요.', '내 자산 / 종합주가지수 / 주식차트 / 금 중에서 골라 볼 수 있어요.'], 'stk'],
   ['#g-mix', '현재 주식 구성', ["주식차트를 고르면 아래 칸이 '현재 주식 구성'으로 바뀌어요."], 'stkmix'],
-  ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.']],
+  ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.', '돋보기 아이콘을 누르면 뉴스 본문을 볼 수 있어요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
   ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요. 카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
   [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로 / 일부 팔기 / 전부 팔기 / 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
