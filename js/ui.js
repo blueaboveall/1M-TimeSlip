@@ -71,7 +71,15 @@ async function boot() {
 const GTAB_OUT = 22;   // 그래프 탭이 게임 화면 바깥으로 나오는 폭
 function fit() {
   // 게임 화면(1280×820)은 그대로. 왼쪽 그래프 탭(바깥 22px) 자리가 없을 때만 그만큼 작게
-  const W = window.innerWidth, k = Math.min(W / (1280 + GTAB_OUT), window.innerHeight / 820), st = $('#stage');
+  const st = $('#stage'), W = window.innerWidth, H = window.innerHeight;
+  if (st.dataset.scenario === 'S1') {
+    const scale = Math.min(W / 1280, H / 820, 1);
+    st.style.transformOrigin = 'top left';
+    st.style.transform = `scale(${scale})`;
+    st.style.margin = `${(H - 820 * scale) / 2}px 0 0 ${(W - 1280 * scale) / 2}px`;
+    return;
+  }
+  const k = Math.min(W / (1280 + GTAB_OUT), H / 820);
   st.style.transformOrigin = 'top left';                                   // 화면이 1280보다 좁아도 가운데에 오고 잘리지 않게
   st.style.margin = `0 0 0 ${Math.max(GTAB_OUT * k, (W - 1280 * k) / 2)}px`;   // 가능하면 가운데, 모자라면 탭 자리만큼만 오른쪽으로
   st.style.transform = `scale(${k})`;
@@ -81,6 +89,7 @@ function show(id) {
   if (themed) $('#stage').dataset.scenario = 'S1';
   else delete $('#stage').dataset.scenario;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  fit();
 }
 
 function bindTitle() {
@@ -294,7 +303,8 @@ function render() {
   $('#news-open').hidden = !(newsMain && newsMain.body); $('#news-open').onclick = () => openArticle(newsMain);
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
-  fitNews();
+  if (G.sc === 'S1') renderS1NewsText(newsMain);
+  else fitNews();
   // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
   const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
   if (sig !== feedSig) {
@@ -687,7 +697,7 @@ function drawPause() {
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
         <div class="pm-box"><span class="l">현금</span><span class="v">${won(S.cash)}</span></div>
         ${principle ? `<div class="pm-box y"><span class="l">내 원칙</span><span class="v">"${esc(principleLine(2).slice(2))}"</span></div>` : ''}
-        <div class="pm-box f sc-${g.sc}"><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
+        <div class="pm-box f sc-${g.sc}"${g.sc === 'S1' ? ' role="region" tabindex="0" aria-label="주변의 이야기"' : ''}><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
       </div>
       ${forcedHere ? '<div class="dw-info" style="color:var(--red);font-size:14px">⚠ 빚투 주식이 담보 부족으로 강제로 팔렸어요.</div>' : ''}
       <div class="pm-acts">
@@ -811,9 +821,7 @@ function openArticle(ev) {
   const head = esc(ev.text);
   const A = $('#art');
   A.className = 'art a-' + sc;
-  if (sc === 'S1') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
-    <div class="a-mast"><span class="a-name">${PAPER.S1}</span><span class="a-date">${when}</span></div>
-    <h2 class="a-h">${head}</h2>${fig}<div class="a-body${ev.body.length > 120 ? ' s1-long-article' : ''}">${body}</div>`;
+  if (sc === 'S1') { A.classList.add('news-paper'); A.innerHTML = renderS1Newspaper(ev, when, H, mode, span, body); }
   else if (sc === 'S2') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-top"><b>${PAPER.S2}</b><span>뉴스 홈 &gt; 경제 &gt; 증권</span></div>
     <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>`;
@@ -832,7 +840,7 @@ function openArticle(ev) {
   A.onscroll = hideTip; const sc2 = A.querySelector('.a-scroll'); if (sc2) sc2.onscroll = hideTip;
   $('#ov-article').onclick = e => { if (e.target.id === 'ov-article') closeArticle(); };
   clearInterval(clockTimer); clockTimer = sc === 'S3' ? setInterval(() => { const c = $('#a-clock'); if (c) c.textContent = phoneClock(); }, 5000) : null;
-  $('#ov-article').hidden = false; syncTimeUI();
+  $('#ov-article').hidden = false; playS1PaperSound(true); syncTimeUI();
 }
 // S3 휴대폰 상태 표시줄 시계: 플레이하는 사람의 지금 시각 (기기 설정이 24시간제면 24시간제)
 function phoneClock() {
@@ -841,7 +849,10 @@ function phoneClock() {
   return `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 let clockTimer = null;
-function closeArticle() { clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI(); }
+function closeArticle() {
+  if (!$('#ov-article').hidden) playS1PaperSound(false);
+  clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI();
+}
 function showTip(t) {
   // 게임 화면(#stage)은 창 크기에 맞춰 scale()로 키우거나 줄임 → 그 안의 position:fixed는 화면이 아니라 #stage 기준이 됨.
   // 그래서 화면 좌표(getBoundingClientRect)를 #stage 안 좌표로 바꿔서 둠 (배율 k로 나눔). 1280 폭에서만 맞던 문제 (12/03)
@@ -873,6 +884,11 @@ let planDraft = null;
 function openPlan() {
   const g = G, sur = g.surplus(), cap = Math.floor(sur / 10000) * 10000;
   planDraft = { sav: Math.min(g.plan.sav, cap), fund: Math.min(g.plan.fund, cap - Math.min(g.plan.sav, cap)) };
+  if (g.sc === 'S1') {
+    $('#ov-small').hidden = false;
+    drawS1YearPlan(g, planDraft, sur);
+    return;
+  }
   const draw = () => {
     const cash = sur - planDraft.sav - planDraft.fund, cashPct = Math.round(cash / sur * 100);
     const step = k => `<div class="stepper"><button class="b" data-pk="${k}" data-d="-10000">−</button><label class="manbox"><input class="man" data-pi="${k}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${planDraft[k] / 10000}"><span class="u">만원</span></label><button class="b" data-pk="${k}" data-d="10000">+</button></div>`;

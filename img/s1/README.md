@@ -5,4 +5,8 @@
 - `settings.png`: [Visnalize Windows 7 아이콘 모음](https://github.com/visnalize/resources/tree/main/icons/win7)의 `dsuiext_4137.ico`. 프로토타입에서 선택한 24px 이미지.
 - `navigation.wav`: [Windows XP Start.wav 보관본](https://mls.ovh/soundboard/?dir=xp_sounds).
 - `typing.mp3`: [StavSounds의 Keyboard_Tactile_3](https://freesound.org/people/StavSounds/sounds/766633/), CC0.
+- `paper-open.mp3`: [OwlStorm의 Page Turn (1)](https://freesound.org/people/OwlStorm/sounds/151220/), CC0.
+- `paper-close.mp3`: [Ym_The_Cosmic의 Flipping Page Back](https://freesound.org/people/Ym_The_Cosmic/sounds/858467/), CC0.
 - `wallpaper.jpg`: S1 HTML 프로토타입의 언덕 배경.
+- `dos-saemmul.woff`: 독립 HTML에 포함된 도스샘물 (Damheo Lee), [원본 프로젝트](https://github.com/hurss/fonts) · [라이선스](DOSSaemmul-LICENSE.txt).
+- `paper.webp`: 독립 HTML에서 사용한 찢긴 종이 질감.
