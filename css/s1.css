@@ -441,3 +441,54 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   & #small-box.ye .pm-b { padding: 38px 15px 14px; }
   & #small-box.ye .plan-foot button { width: 132px; height: 48px; }
 }
+/* Match the standalone pause dialog without changing shared trade controls. */
+#stage[data-scenario="S1"] #pause-box {
+  background: #ece9d8;
+  & .pm-b { padding: 13px 15px 12px; gap: 10px; }
+  & .pm-lead { font-size: 19px; line-height: 26px; }
+  & .pm-lead .inv { color: #153c87; background: #dae4f7; border: 1px solid #879dc0; padding: 1px 6px; }
+  & :is(.pm-graph,.pm-news) { border: 2px solid; border-color: #888 #fff #fff #888; box-shadow: inset 1px 1px #c4c1b7; padding: 8px; }
+  & .pm-news { background: #fffef5; }
+  & .pm-news .t { font-size: 14px; }
+  & .pm-empty { border: 1px dashed #989488; font: inherit; }
+  & #pextra > .drawer {
+    padding: 8px 10px; background: #ddd9cc; border: 2px solid;
+    border-color: #fff #666 #666 #fff;
+  }
+  & #pextra .dw-top { height: 25px; gap: 9px; }
+  & #pextra .dw-top b { font: bold 12px Gulim,"굴림",sans-serif; color: #144a9a; }
+  & #pextra .dw-body.p { grid-template-columns: minmax(0,1.12fr) minmax(0,.92fr) minmax(0,1fr); column-gap: 10px; padding-right: 82px; margin-top: 7px; }
+  & #pextra .dw-c { border: 0; border-right: 1px dotted #8b8880; border-radius: 0; padding: 0 8px 0 0; gap: 4px; }
+  & #pextra .dw-lab { color: #000; font: bold 12px Gulim,"굴림",sans-serif; }
+  & #pextra .dw-info { font-size: 12px; font-weight: normal; }
+  & #pextra .chips { flex-wrap: nowrap; gap: 4px; }
+  & #pextra :is(.dw-tabs button,.chips button,.stepper .b,.why .b,.adds button) {
+    min-width: 0; height: 25px; margin: 0; padding: 2px 6px;
+    border: 2px solid; border-color: #fff #404040 #404040 #fff;
+    border-radius: 0; background: #d4d0c8; color: #000; font: 12px/1 Gulim,"굴림",sans-serif;
+    box-shadow: inset -1px -1px #808080,inset 1px 1px #d4d0c8;
+  }
+  & #pextra .dw-tabs { gap: 5px; }
+  & #pextra .dw-tabs button { padding-inline: 12px; }
+  & #pextra :is(.dw-tabs button,.chips button).on {
+    background: #d7e2f7; border-color: #555 #fff #fff #555; box-shadow: inset 1px 1px #96958d;
+  }
+  & #pextra .chips button:disabled { opacity: .5; }
+  & #pextra :is(.stepper input,.amt,.why .r,.memo) {
+    background: #fff; border: 2px solid; border-color: #808080 #fff #fff #808080;
+    box-shadow: inset 1px 1px #404040,inset -1px -1px #d4d0c8; height: 25px; font: inherit;
+  }
+  & #pextra .stepper input { width: 48px; }
+  & #pextra .why .r { flex: 1; width: auto; background: #ebebe4; }
+  & #pextra .why .r.long { font-size: 11px; }
+  & #pextra .memo { width: 100%; }
+  & :is(.pm-acts button,#pextra .go):not(:disabled) {
+    color: #25241f; border: 1px solid #777970; border-radius: 3px; background: #f3f1e9;
+    box-shadow: inset 1px 1px #fff,inset -1px -1px #d3d0c4; font: inherit;
+  }
+  & :is(.pm-acts button,#pextra .go):hover:not(:disabled) { border-color: #8b763e; box-shadow: inset 0 0 0 1px #e9c77b; }
+  & :is(.pm-acts button.on,#pextra .go:active):not(:disabled) {
+    background: #dfdcd2; border-color: #68665d; box-shadow: inset 1px 1px #aaa79a,inset -1px -1px #f3f1e8;
+  }
+  & #pextra .go { height: 25px; width: auto; padding-inline: 12px; right: 10px; bottom: 8px; }
+}
