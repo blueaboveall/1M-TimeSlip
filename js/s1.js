@@ -7,6 +7,33 @@ const filterS1Title = value => {
     .replace(s1KoreanFilter, mask).replace(s1EnglishFilter, mask);
 };
 
+const S1_RESULT_WINDOW_KEY = 's1-result-window';
+
+function readS1ResultWindow() {
+  if (new URLSearchParams(location.search).get('screen') !== 's1-result') return null;
+  try {
+    const save = JSON.parse(sessionStorage.getItem(S1_RESULT_WINDOW_KEY));
+    return save?.sc === 'S1' && save.done ? save : null;
+  } catch { return null; }
+}
+
+function openS1ResultWindow(save) {
+  if (save?.sc !== 'S1' || !save.done) return false;
+  const url = new URL(location.href);
+  url.searchParams.set('screen', 's1-result');
+  try {
+    // A new same-origin window receives a copy of the session storage.
+    sessionStorage.setItem(S1_RESULT_WINDOW_KEY, JSON.stringify(save));
+    const popup = window.open(url.href, '_blank', 'popup,width=1280,height=820');
+    if (!popup) return false;
+    popup.opener = null;
+    return true;
+  } catch { return false; }
+  finally {
+    try { sessionStorage.removeItem(S1_RESULT_WINDOW_KEY); } catch { /* Storage can be disabled. */ }
+  }
+}
+
 let s1NavigationAudio;
 let s1TypingAudio;
 let s1TypingIndex = 0;

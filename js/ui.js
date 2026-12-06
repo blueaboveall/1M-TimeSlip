@@ -43,7 +43,8 @@ async function boot() {
   DATA = { months, pauses, events };
   fit(); window.addEventListener('resize', fit);
   bindTitle();
-  askResume(store.get(SAVE_KEY));   // 새로고침·다시 접속: 하던 게임이 있으면 '이어 하기 / 새로 시작'을 먼저 물음
+  const separateResult = readS1ResultWindow();
+  if (!separateResult || !restoreGame(separateResult, true)) askResume(store.get(SAVE_KEY));
   document.addEventListener('keydown', e => {
     if (!$('#ov-resume').hidden) { if (e.key === 'Enter') { e.preventDefault(); $('#resume-go').click(); } return; }
     if (!$('#coach').hidden) {   // 가이드: 엔터·→ = 다음, ← = 이전
@@ -126,7 +127,7 @@ function askResume(sv) {
   $('#resume-go').onclick = () => { $('#ov-resume').hidden = true; restoreGame(sv); };
   $('#resume-new').onclick = () => { $('#ov-resume').hidden = true; clearSave(); };
 }
-function restoreGame(sv) {
+function restoreGame(sv, resultWindow = false) {
   if (!sv || sv.v !== SAVE_VER || !DATA.months[sv.sc]) return false;
   try {
     const u = sv.ui; principle = u.principle; Object.assign(opt, u.opt || {});
@@ -135,7 +136,7 @@ function restoreGame(sv) {
     const cash = sv.g.s.cash; Object.keys(sv.g.s).forEach(k => { if (k !== 'cash') g.s[k] = sv.g.s[k]; });
     g.s.cash = cash; g.cumFlow = sv.g.cumFlow || {};   // 현금 넣을 때 쌓인 기록은 저장해 둔 것으로 되돌림
     G = g;
-    if (sv.done) { finish(); return true; }
+    if (sv.done) { finish(false, !resultWindow); return true; }
     feedItems = u.feedItems || []; newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
     guideOnly = false;
     $('#drawer').hidden = true; $('#dock-cards').hidden = false;
@@ -179,7 +180,7 @@ function loop() {                    // 멈춘 동안은 시간이 쌓이지 않
   autoSave();
   if (b) return;
   elapsed += dt;
-  if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(); return; } step(); }
+  if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(true); return; } step(); }
   drawFill();
 }
 function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조금씩 차오름
@@ -1110,12 +1111,15 @@ function drawGuide() {
 function endGuide() { userStop = false; syncTimeUI(); guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
 
 /* ---------- 끝 ---------- */
-function finish() {
+function finish(openSeparate = false, persist = true) {
   running = false; clearInterval(timer); $('#g-timeline').classList.remove('stopped');
-  store.set('played', 1);
-  saveGame(true);   // 결과 화면에서 새로고침해도 결과 화면으로
+  if (persist) {
+    store.set('played', 1);
+    saveGame(true);   // 결과 화면에서 새로고침해도 결과 화면으로
+  }
   const R = analyze(G); window.__lastResult = R;
   renderResult(R); show('scr-result'); $('#scr-result').scrollTop = 0;
+  if (openSeparate && G.sc === 'S1') openS1ResultWindow(store.get(SAVE_KEY));
 }
 installS1Sound();
 boot();
