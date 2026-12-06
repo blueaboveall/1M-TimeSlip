@@ -598,6 +598,13 @@ function drawDrawer() {
   if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이
   const tabs = TABS[A].map((t, k) => `<button data-tab="${k}" class="${k === d.tab ? 'on' : ''}">${t}</button>`).join('');
   const inPause = d.host !== '#drawer';
+  if (g.sc === 'S1' && !inPause) {
+    const house = $(d.host);
+    house.dataset.s1Asset = A;
+    house.innerHTML = renderS1TradeWindow(A, tabs, d.span ? [c1, whyCol()] : [c1, c2, whyCol()], act, row);
+    bindDrawer(house);
+    return;
+  }
   $(d.host).innerHTML = `
     <div class="dw-top"><b>${d.title || A}</b>${d.title ? (d.sw ? `<span class="dw-tabs">${d.sw.map(a => `<button data-asset="${a}" class="${a === A ? 'on' : ''}">${a}</button>`).join('')}</span>` : '') : `<span class="dw-tabs">${tabs}</span>`}${topWarn}</div>
     ${inPause ? '' : '<button class="dw-x" aria-label="닫기">✕</button>'}

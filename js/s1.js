@@ -103,6 +103,7 @@ function s1FeedRows(entries) {
 function bindS1Presentation() {
   const feed = $('#g-feed');
   bindS1News(G.sc === 'S1');
+  bindS1Captions(G.sc === 'S1');
   if (G.sc !== 'S1') {
     $('#feed').removeAttribute('tabindex');
     feed.querySelector('.s1-feed-form')?.remove();
@@ -270,4 +271,35 @@ function bindS1News(on) {
 function renderS1NewsText(news) {
   const body = $('.s1-news-body');
   if (body) body.textContent = news?.body?.replace(/\{\{(.+?)\}\}/g, '$1') || '';
+}
+function renderS1TradeWindow(title, tabs, columns, action, summary) {
+  const group = (content, wide = false) => {
+    const fieldClass = wide ? 'dw-c span2' : 'dw-c';
+    const parts = content.match(/^<div class="dw-lab">([\s\S]*?)<\/div>([\s\S]*)$/);
+    return parts ? `<fieldset class="${fieldClass}"><legend class="dw-lab">${parts[1]}</legend>${parts[2]}</fieldset>`
+      : `<fieldset class="${fieldClass}">${content}</fieldset>`;
+  };
+  return `<header class="s1-trade-caption"><b>${esc(title)}</b><button class="dw-x" type="button" aria-label="닫기">✕</button></header>
+    <div class="dw-tabs" role="group" aria-label="거래 방식">${tabs}</div>
+    <div class="dw-body s1-trade-grid">${columns.map((content, i) => group(content, columns.length === 2 && i === 0)).join('')}
+      ${action ? `<button type="button" class="go" id="dw-go">${action}</button>` : ''}
+    </div><div class="dw-row">${summary}</div>`;
+}
+
+
+function bindS1Captions(on) {
+  const left = $('#scr-game .left'), feed = $('#g-feed .h2');
+  if (!on) {
+    left.querySelector('.s1-asset-caption')?.remove();
+    feed.textContent = '주변의 이야기';
+    return;
+  }
+  const controls = $('.s1-news-caption-buttons');
+  const addControls = caption => {
+    if (caption && controls && !caption.querySelector('.s1-news-caption-buttons')) caption.append(controls.cloneNode(true));
+  };
+  if (!left.querySelector('.s1-asset-caption')) left.insertAdjacentHTML('afterbegin', '<div class="s1-asset-caption">내 자산</div>');
+  if (!feed.querySelector('svg')) feed.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="17" rx="1" fill="#cfd6e4" stroke="#4a5a7a"/><rect x="7" y="8" width="18" height="11" fill="#0b1f8a"/><rect x="10" y="24" width="12" height="3" fill="#9aa4b8"/></svg>');
+  addControls(left.querySelector('.s1-asset-caption'));
+  addControls(feed);
 }

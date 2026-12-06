@@ -339,3 +339,105 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   & .mlab { font-weight: normal; }
   & .mval { font-weight: normal; }
 }
+/* S1 window layout follows the approved standalone HTML. */
+#stage[data-scenario="S1"] {
+  & #drawer:has(.s1-trade-caption) {
+    padding: 0 7px 4px; border: 0; border-radius: 8px 8px 0 0; background: #d4d0c8;
+    box-shadow: inset 0 0 0 4px #0655df, 4px 4px 0 #0007;
+  }
+  & .s1-trade-caption {
+    display: flex; flex: none; align-items: center; justify-content: space-between;
+    height: 30px; margin: 0 -7px; padding: 0 5px 0 8px;
+    border-radius: 8px 8px 0 0; background: var(--xp-title); color: #fff;
+    font: bold 14px "Trebuchet MS", Gulim, "굴림", sans-serif; text-shadow: 1px 1px #0f1089;
+  }
+  & #drawer .s1-trade-caption .dw-x {
+    position: static; width: 22px; height: 22px; border: 1px solid #fff;
+    border-radius: 3px; background: radial-gradient(circle at 90% 90%,#cc4600,#dc5c13 55%,#dd703b 70%,#f1b49c 90%,#fff);
+    box-shadow: inset 0 0 0 1px #fff4, inset -1px -1px 2px #00147875;
+  }
+  & #drawer .s1-trade-caption .dw-x:active { filter: brightness(.83); transform: translateY(1px); }
+  & #drawer:has(.s1-trade-caption) > .dw-tabs { align-items: end; gap: 1px; padding: 5px 0 0 8px; }
+  & #drawer:has(.s1-trade-caption) > .dw-tabs button {
+    height: 29px; margin: 0; padding: 4px 23px; border: 2px solid;
+    border-color: #fff #555 transparent #fff; border-radius: 3px 3px 0 0;
+    background: #c5c2b8; box-shadow: none; font: inherit;
+  }
+  & #drawer:has(.s1-trade-caption) > .dw-tabs button.on {
+    position: relative; top: 1px; border-top: 3px solid #f6a531; background: #eae7db; font-weight: bold;
+  }
+  & #drawer .s1-trade-grid {
+    display: grid; flex: 1; min-height: 0; margin: 0;
+    grid-template-columns: minmax(0,1.29fr) minmax(0,1fr) minmax(0,.90fr) 91px;
+    grid-template-rows: minmax(0,1fr); gap: 12px; padding: 8px 10px;
+    background: #eae7db; border: 2px solid; border-color: #fff #555 #555 #fff;
+  }
+  & #drawer .s1-trade-grid fieldset.dw-c {
+    min-width: 0; min-height: 0; margin: 0; padding: 5px 8px 4px;
+    border: 1px solid #b8b5a5; border-radius: 3px; font-weight: normal;
+  }
+  & #drawer .s1-trade-grid fieldset.dw-c > legend.dw-lab {
+    margin: 0; padding: 0 4px; background: transparent; color: #0046d5; font: inherit;
+  }
+  & #drawer .s1-trade-grid .dw-info { margin: 4px 0 0; font-weight: normal; }
+  & #drawer .s1-trade-grid :is(.stepper .b,.why .b,.why .r,#dw-qty,.amt,.memo,.pbox,.chips button) { height: 23px; }
+  & #drawer .s1-trade-grid .chips.two button { height: 33px; }
+  & #drawer .s1-trade-grid :is(#dw-qty,.amt,.memo,.why .r,.pbox) {
+    border: 2px solid; border-color: #808080 #fff #fff #808080;
+    box-shadow: inset 1px 1px #404040, inset -1px -1px #d4d0c8; font: inherit;
+  }
+  & #drawer .s1-trade-grid .why .r { width: 174px; }
+  & #drawer .s1-trade-grid .memo { max-width: 242px; }
+  & #drawer .s1-trade-grid .why .b { width: 33px; }
+  & #drawer .s1-trade-grid .why, & #drawer .s1-trade-grid .stepper { margin: 0 0 4px; }
+  & #drawer .s1-trade-grid .hgrid { max-height: 50px; }
+  & #drawer .s1-trade-grid .go {
+    grid-column: 4; position: static; align-self: end; justify-self: end; margin: 0;
+    width: 91px; height: 40px; padding: 0; font: 12px/1.15 Gulim,"굴림",sans-serif;
+    white-space: nowrap;
+  }
+  & #drawer:has(.s1-trade-caption) > .dw-row {
+    height: 24px; min-height: 24px; margin: 0; padding: 2px 4px;
+    border-top: 1px solid #aca899; box-shadow: inset 0 1px #fff;
+  }
+  & #drawer:has(.s1-trade-caption) > .dw-row > * { font-size: 11px; font-weight: normal; }
+  & :is(#drawer,#pause-box) button[data-q="max"] {
+    flex: none; height: 23px; min-width: 40px; padding: 0 8px;
+    border: 1px solid #003c74; border-radius: 3px; background: var(--xp-button);
+    box-shadow: inset 1px 1px #fff, inset -1px -1px #d2d0c8;
+    font: 12px/1 Gulim,"굴림",sans-serif; text-decoration: none; white-space: nowrap;
+  }
+  & #drawer[data-s1-asset="주식"] button[data-q="max"], & #pause-box button[data-q="max"] { min-width: 75px; }
+  & :is(#drawer,#pause-box) button[data-q="max"]:hover:not(:disabled) { box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px #f1ae45; }
+  & :is(#drawer,#pause-box) button[data-q="max"]:active:not(:disabled) { background: linear-gradient(#c4c2b9,#e6e4db); }
+  & #ov-menu .menu, & #ov-quit .menu { width: 468px; }
+  & #ov-menu .menu > .mb { height: 46px; }
+  & #ov-menu .m-seg > button, & #ov-quit .q-b > button { height: 32px; }
+  & #pause-box { height: 606.4px; }
+  & #pause-box .pm-acts { gap: 10px; }
+  & #pause-box .pm-acts button { height: 37px; }
+  & #pause-box #pextra { min-height: 148px; }
+  & .principle .q { grid-template-columns: 34px minmax(0,1fr) minmax(0,1.28fr); gap: 12px; padding: 14px; }
+  & .principle .q .no { width: 34px; height: 34px; font-size: 13px; }
+  & .principle .q .qt { font-size: 14px; }
+  & .principle .q .opts button { height: 29px; font-size: 12px; }
+  & .principle .mine input { height: 27px; }
+}
+#stage[data-scenario="S1"] {
+  & .left:has(.s1-asset-caption)::before { content: none; }
+  & .s1-asset-caption {
+    position: absolute; inset: 0 0 auto; display: flex; align-items: center;
+    height: 27px; padding: 0 5px 0 8px; background: var(--xp-title);
+    color: white; font: bold 14px "Trebuchet MS", Gulim, "굴림", sans-serif;
+    text-shadow: 1px 1px #0f1089;
+  }
+  & .feed .h2 { gap: 5px; }
+  & .s1-dock-title::before { content: ""; margin-right: 5px; width: 16px; height: 16px; background: url("../img/s1/folder.png") center / contain no-repeat; }
+  & .r-top { gap: 11px; }
+  & .r-top > :is(.r-me,.r-graph) { height: 218px; }
+  & .r-acts { margin-top: 11px; }
+  & .dcard .dl .lb { padding: 1px 5px; }
+  & #small-box.ye .pm-h { height: 30px; }
+  & #small-box.ye .pm-b { padding: 38px 15px 14px; }
+  & #small-box.ye .plan-foot button { width: 132px; height: 48px; }
+}
