@@ -134,6 +134,7 @@ function centerEmoji(box, ch) {
 function renderResult(R) {
   const g = R.g, T = R.type, M = R.moment;
   $('#result').innerHTML = `
+    ${g.sc === 'S1' ? '<div class="s1-window-caption">10년 결과</div>' : ''}
     <div class="bar"><h1>당신의 10년은 ${R.startY}~${R.endY}년이었어요</h1><span class="chip">${SC_NAME[g.sc]}</span></div>
     <div class="r-top">
       <div class="card r-me">
@@ -324,6 +325,7 @@ function openPrinciple(R) {
     const lines = [principleLine(1), principleLine(2), principleLine(3)]; principle = save;
     const m = R.moment;
     $('#principle').innerHTML = `
+      ${R.g.sc === 'S1' ? '<div class="s1-window-caption">원칙 정하기</div>' : ''}
       <div class="bar"><h1>다음 판, 나는 이렇게 할래</h1><span class="chip">${chip}</span></div>
       <div class="card q"><div class="no">1</div><div><div class="qt">주식은 무엇을 보고 살까?</div><span class="past">지난 판의 나 | 산 이유 1위 "${esc(R.topReason || '주식을 사지 않음')}"</span></div><div class="opts"><div class="row">${sel(P_Q1, 'q1')}</div></div></div>
       <div class="card q"><div class="no">2</div><div><div class="qt">가진 주식이 떨어지면?</div><span class="past">지난 판의 나 | ${m ? esc(m.text.split(',')[0]) + '일 때 "' + m.name + '"' : '하락 멈춤 기록 없음'}</span></div>

@@ -687,7 +687,7 @@ function drawPause() {
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
         <div class="pm-box"><span class="l">현금</span><span class="v">${won(S.cash)}</span></div>
         ${principle ? `<div class="pm-box y"><span class="l">내 원칙</span><span class="v">"${esc(principleLine(2).slice(2))}"</span></div>` : ''}
-        <div class="pm-box f sc-${g.sc}"><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
+        <div class="pm-box f sc-${g.sc}"${g.sc === 'S1' ? ' role="region" tabindex="0" aria-label="주변의 이야기"' : ''}><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
       </div>
       ${forcedHere ? '<div class="dw-info" style="color:var(--red);font-size:14px">⚠ 빚투 주식이 담보 부족으로 강제로 팔렸어요.</div>' : ''}
       <div class="pm-acts">
@@ -832,7 +832,7 @@ function openArticle(ev) {
   A.onscroll = hideTip; const sc2 = A.querySelector('.a-scroll'); if (sc2) sc2.onscroll = hideTip;
   $('#ov-article').onclick = e => { if (e.target.id === 'ov-article') closeArticle(); };
   clearInterval(clockTimer); clockTimer = sc === 'S3' ? setInterval(() => { const c = $('#a-clock'); if (c) c.textContent = phoneClock(); }, 5000) : null;
-  $('#ov-article').hidden = false; syncTimeUI();
+  $('#ov-article').hidden = false; playS1PaperSound(true); syncTimeUI();
 }
 // S3 휴대폰 상태 표시줄 시계: 플레이하는 사람의 지금 시각 (기기 설정이 24시간제면 24시간제)
 function phoneClock() {
@@ -841,7 +841,10 @@ function phoneClock() {
   return `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 let clockTimer = null;
-function closeArticle() { clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI(); }
+function closeArticle() {
+  if (!$('#ov-article').hidden) playS1PaperSound(false);
+  clearInterval(clockTimer); clockTimer = null; hideTip(); $('#ov-article').hidden = true; syncTimeUI();
+}
 function showTip(t) {
   // 게임 화면(#stage)은 창 크기에 맞춰 scale()로 키우거나 줄임 → 그 안의 position:fixed는 화면이 아니라 #stage 기준이 됨.
   // 그래서 화면 좌표(getBoundingClientRect)를 #stage 안 좌표로 바꿔서 둠 (배율 k로 나눔). 1280 폭에서만 맞던 문제 (12/03)

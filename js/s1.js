@@ -39,6 +39,8 @@ let s1TypingAudio;
 let s1TypingIndex = 0;
 let s1LastTyped = -Infinity;
 let s1PauseAudio;
+let s1PaperOpenAudio;
+let s1PaperCloseAudio;
 
 function playS1Audio(audio) {
   audio.currentTime = 0;
@@ -50,10 +52,26 @@ function installS1Sound() {
     if (G?.sc !== 'S1' || $('#stage').dataset.scenario !== 'S1') return;
     const control = event.target.closest('button:not(:disabled),a[href],[role="button"],input[type="checkbox"]');
     if (!control || control.closest('[aria-disabled="true"]')) return;
+    if (control.matches('#news-open,#pm-art,#a-x')) return;
     s1NavigationAudio ??= new Audio('img/s1/navigation.wav');
     s1NavigationAudio.volume = .28;
     playS1Audio(s1NavigationAudio);
   }, { capture: true });
+}
+
+function playS1PaperSound(opening) {
+  if (G?.sc !== 'S1') return;
+  if (opening) {
+    s1PaperCloseAudio?.pause();
+    s1PaperOpenAudio ??= new Audio('img/s1/paper-open.mp3');
+    s1PaperOpenAudio.volume = .26;
+    playS1Audio(s1PaperOpenAudio);
+  } else {
+    s1PaperOpenAudio?.pause();
+    s1PaperCloseAudio ??= new Audio('img/s1/paper-close.mp3');
+    s1PaperCloseAudio.volume = .23;
+    playS1Audio(s1PaperCloseAudio);
+  }
 }
 
 function playS1PauseCue() {
@@ -86,11 +104,13 @@ function bindS1Presentation() {
   const feed = $('#g-feed');
   $('#g-news .h').firstChild.nodeValue = G.sc === 'S1' ? '오늘의 뉴스.txt' : '오늘의 뉴스';
   if (G.sc !== 'S1') {
+    $('#feed').removeAttribute('tabindex');
     feed.querySelector('.s1-feed-form')?.remove();
     feed.querySelector('.s1-feed-caption')?.remove();
     $('.s1-dock-title')?.remove();
     return;
   }
+  $('#feed').tabIndex = 0;
   $$('#tl-cells span').forEach((cell, index) => { cell.dataset.year = (index + 1) + '년차'; });
   if (!$('.s1-dock-title')) $('#dock-cards').insertAdjacentHTML('beforebegin', '<div class="s1-dock-title">투자하기</div>');
   if (!feed.querySelector('.s1-feed-form')) {

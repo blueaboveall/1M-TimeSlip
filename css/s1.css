@@ -109,7 +109,9 @@
   & .s1-feed-form input { border: 0; outline: 0; min-width: 0; flex: 1; background: transparent; color: inherit; }
   & .s1-feed-form:focus-within .pc-cur, & .s1-feed-form input:not(:placeholder-shown) + .pc-cur { display: none; }
   & .pc-log .s1-feed-line { display: grid; grid-template-columns: 32px 47px minmax(0,1fr); }
-  & .feed-list.sc-S1 { padding: 3px 6px; scrollbar-width: none; }
+  & .feed-list.sc-S1 { padding: 3px 6px; }
+  & :is(.feed-list.sc-S1,.pm-box.f.sc-S1) { scrollbar-width: none; }
+  & :is(.feed-list.sc-S1,.pm-box.f.sc-S1)::-webkit-scrollbar { display: none; }
   & .dock { height: 216px; }
   & .dock-cards {
     height: 185px; gap: 4px; padding: 4px 8px; background: var(--xp-face);
@@ -132,7 +134,7 @@
   }
   & :is(#drawer,.pm,.menu,.sm) { border: 3px solid #0a51dc; border-radius: 7px 7px 0 0; box-shadow: var(--xp-frame); }
   & #drawer { min-height: 185px; }
-  & #drawer .dw-top > b, & .pm-h, & .menu h2, & .result > .bar, & .principle > .bar {
+  & #drawer .dw-top > b, & .pm-h, & .menu h2, & .s1-window-caption {
     background: var(--xp-title); color: #fff; border: 0; box-shadow: none;
   }
   & #drawer .dw-top > b { padding: 4px 8px; }
@@ -170,7 +172,12 @@
   & .pm #pextra .memo { min-width: 0; }
   & #scr-result, & #scr-principle, & #scr-check { background: var(--xp-face); }
   & .result, & .principle { padding: 0 18px 14px; }
-  & .result > .bar, & .principle > .bar { margin: 0 -18px; padding: 0 18px; min-height: 42px; }
+  & .s1-window-caption { margin: 0 -18px; height: 30px; padding: 5px 10px; font-size: 14px; font-weight: bold; }
+  & :is(.result,.principle):has(> .s1-window-caption) > .bar {
+    padding: 0 5px; min-height: 42px; color: #1f2328; background: transparent;
+    box-shadow: 0 1px #fff; border: 0; border-bottom: 1px solid #aaa696;
+  }
+  & .result:has(> .s1-window-caption) > .bar { margin-top: 12px; }
   & :is(.result,.principle) .bar h1 { font-size: 19px; }
   & :is(.result,.principle) .chip { background: #f6f3e9; color: #25231d; border: 1px solid var(--xp-edge); }
   & .r-top { grid-template-columns: minmax(0,37fr) minmax(0,63fr); gap: 12px; margin-top: 12px; }
