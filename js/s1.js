@@ -102,9 +102,10 @@ function s1FeedRows(entries) {
 
 function bindS1Presentation() {
   const feed = $('#g-feed');
-  bindS1News(G.sc === 'S1');
-  bindS1Captions(G.sc === 'S1');
-  if (G.sc !== 'S1') {
+  const themed = $('#stage').dataset.scenario === 'S1';
+  bindS1News(themed);
+  bindS1Captions(themed);
+  if (!themed) {
     $('#feed').removeAttribute('tabindex');
     feed.querySelector('.s1-feed-form')?.remove();
     feed.querySelector('.s1-feed-caption')?.remove();

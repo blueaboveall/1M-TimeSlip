@@ -85,7 +85,7 @@ function fit() {
   st.style.transform = `scale(${k})`;
 }
 function show(id) {
-  const themed = G?.sc === 'S1' && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id);
+  const themed = !guideOnly && G?.sc === 'S1' && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id);
   if (themed) $('#stage').dataset.scenario = 'S1';
   else delete $('#stage').dataset.scenario;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -259,9 +259,11 @@ function absorbNews(list) {
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
 function friendEmoji(by) { const f = G.friends[by]; return f ? f.emoji : '🙂'; }
 // 주변의 이야기: S1 PC통신 화면, S3 단톡방, 그 밖은 말풍선. 오래된 것 위, 새것 아래
+const PC_SRC = { board: '게시판', comment: '댓글' };
 function feedHTML(items) {
   const L = items.slice().reverse(), sc = G.sc;
-  if (sc === 'S1') return s1FeedRows(items);
+  if (sc === 'S1' && !guideOnly) return s1FeedRows(items);
+  if (sc === 'S1') return `<div class="pc-log">${L.map(e => `<div class="pc-l"><span class="pc-s">[${PC_SRC[e.kind] || '쪽지'}]</span> <span class="pc-w">${esc(friendName(e.by))}&gt;</span> ${esc(e.text)}</div>`).join('')}<div class="pc-l pc-cur">_</div></div>`;
   if (sc === 'S3') return `<div class="kt">${L.map(e => `<div class="kt-m"><span class="kt-a">${friendEmoji(e.by)}</span><div class="kt-c"><div class="kt-n">${esc(friendName(e.by))}</div><div class="kt-r"><div class="kt-b">${esc(e.text)}</div><span class="kt-t">${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)}</span></div></div></div>`).join('')}</div>`;
   return items.map(bubble).join('');
 }
@@ -303,7 +305,7 @@ function render() {
   $('#news-open').hidden = !(newsMain && newsMain.body); $('#news-open').onclick = () => openArticle(newsMain);
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
-  if (G.sc === 'S1') renderS1NewsText(newsMain);
+  if (G.sc === 'S1' && !guideOnly) renderS1NewsText(newsMain);
   else fitNews();
   // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
   const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
@@ -598,7 +600,7 @@ function drawDrawer() {
   if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이
   const tabs = TABS[A].map((t, k) => `<button data-tab="${k}" class="${k === d.tab ? 'on' : ''}">${t}</button>`).join('');
   const inPause = d.host !== '#drawer';
-  if (g.sc === 'S1' && !inPause) {
+  if (g.sc === 'S1' && !guideOnly && !inPause) {
     const house = $(d.host);
     house.dataset.s1Asset = A;
     house.innerHTML = renderS1TradeWindow(A, tabs, d.span ? [c1, whyCol()] : [c1, c2, whyCol()], act, row);
@@ -891,7 +893,7 @@ let planDraft = null;
 function openPlan() {
   const g = G, sur = g.surplus(), cap = Math.floor(sur / 10000) * 10000;
   planDraft = { sav: Math.min(g.plan.sav, cap), fund: Math.min(g.plan.fund, cap - Math.min(g.plan.sav, cap)) };
-  if (g.sc === 'S1') {
+  if (g.sc === 'S1' && !guideOnly) {
     $('#ov-small').hidden = false;
     drawS1YearPlan(g, planDraft, sur);
     return;
