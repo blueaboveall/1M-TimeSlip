@@ -39,6 +39,8 @@ let s1TypingAudio;
 let s1TypingIndex = 0;
 let s1LastTyped = -Infinity;
 let s1PauseAudio;
+let s1PaperOpenAudio;
+let s1PaperCloseAudio;
 
 function playS1Audio(audio) {
   audio.currentTime = 0;
@@ -50,10 +52,26 @@ function installS1Sound() {
     if (G?.sc !== 'S1' || $('#stage').dataset.scenario !== 'S1') return;
     const control = event.target.closest('button:not(:disabled),a[href],[role="button"],input[type="checkbox"]');
     if (!control || control.closest('[aria-disabled="true"]')) return;
+    if (control.matches('#news-open,#pm-art,#a-x')) return;
     s1NavigationAudio ??= new Audio('img/s1/navigation.wav');
-    s1NavigationAudio.volume = .28;
+    s1NavigationAudio.volume = .50;
     playS1Audio(s1NavigationAudio);
   }, { capture: true });
+}
+
+function playS1PaperSound(opening) {
+  if (G?.sc !== 'S1') return;
+  if (opening) {
+    s1PaperCloseAudio?.pause();
+    s1PaperOpenAudio ??= new Audio('img/s1/paper-open.mp3');
+    s1PaperOpenAudio.volume = .60;
+    playS1Audio(s1PaperOpenAudio);
+  } else {
+    s1PaperOpenAudio?.pause();
+    s1PaperCloseAudio ??= new Audio('img/s1/paper-close.mp3');
+    s1PaperCloseAudio.volume = .175;
+    playS1Audio(s1PaperCloseAudio);
+  }
 }
 
 function playS1PauseCue() {
@@ -67,7 +85,7 @@ function playS1PauseCue() {
   tone.frequency.setValueAtTime(660, start);
   tone.frequency.setValueAtTime(880, start + .065);
   volume.gain.setValueAtTime(0, start);
-  volume.gain.linearRampToValueAtTime(.065, start + .009);
+  volume.gain.linearRampToValueAtTime(.020, start + .009);
   volume.gain.exponentialRampToValueAtTime(.001, start + .18);
   tone.connect(volume);
   volume.connect(s1PauseAudio.destination);
@@ -84,13 +102,15 @@ function s1FeedRows(entries) {
 
 function bindS1Presentation() {
   const feed = $('#g-feed');
-  $('#g-news .h').firstChild.nodeValue = G.sc === 'S1' ? '오늘의 뉴스.txt' : '오늘의 뉴스';
+  bindS1News(G.sc === 'S1');
   if (G.sc !== 'S1') {
+    $('#feed').removeAttribute('tabindex');
     feed.querySelector('.s1-feed-form')?.remove();
     feed.querySelector('.s1-feed-caption')?.remove();
     $('.s1-dock-title')?.remove();
     return;
   }
+  $('#feed').tabIndex = 0;
   $$('#tl-cells span').forEach((cell, index) => { cell.dataset.year = (index + 1) + '년차'; });
   if (!$('.s1-dock-title')) $('#dock-cards').insertAdjacentHTML('beforebegin', '<div class="s1-dock-title">투자하기</div>');
   if (!feed.querySelector('.s1-feed-form')) {
@@ -118,7 +138,7 @@ function bindS1Presentation() {
       // Keyboard_Tactile_3 by StavSounds (CC0), Freesound sound 766633.
       s1TypingAudio ??= Array.from({ length: 4 }, () => {
         const clip = new Audio('img/s1/typing.mp3');
-        clip.volume = .38;
+        clip.volume = .30;
         return clip;
       });
       playS1Audio(s1TypingAudio[s1TypingIndex]);
@@ -136,4 +156,118 @@ function bindS1Presentation() {
     });
   }
   $('#s1-feed-title').value = '';
+}
+
+function drawS1YearPlan(game, draft, surplus) {
+  const year = Math.floor(game.step.mi / 12) + 1;
+  const total = (label, value) => `<fieldset class="s1-plan-total"><legend>${label}</legend><strong>${value}</strong></fieldset>`;
+  const allocation = (key, label, description) => `<section><h4>${label}</h4>
+    <div class="s1-plan-controls">
+      <button type="button" data-pk="${key}" data-d="-10000" aria-label="${label} 줄이기">−</button>
+      <label><input data-pi="${key}" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="${label} 월 이체액, 만원 단위"> 만원</label>
+      <button type="button" data-pk="${key}" data-d="10000" aria-label="${label} 늘리기">+</button>
+    </div><p><strong>매달 <output data-s1-plan-amount="${key}"></output></strong></p><p>${description}</p></section>`;
+  const box = $('#small-box');
+  box.className = 'pm plan s1-year-plan';
+  box.innerHTML = `<div class="pm-h"><b>올해 돈 계획</b><span>${year}년차 1월</span></div>
+    <div class="s1-plan-content">
+      <h3>매달 남는 돈 ${won(surplus)}, 어디로 보낼까요?</h3>
+      <div class="s1-plan-totals">
+        ${total('올해 월급 (매달)', '+' + won(game.month.salary))}
+        ${total('올해 생활비 (매달)', '−' + won(game.month.living))}
+        ${total('남는 돈 (매달)', won(surplus))}
+      </div>
+      <fieldset class="s1-plan-transfer"><legend>매달 자동이체</legend>
+        <p>${year === 1 ? '이번 달은 지금 가진 돈에서, 다음 달부터는 월급이 들어오면 저절로 옮겨요' : '올해 12달 동안 월급이 들어오면 저절로 옮겨요.'}</p>
+        <div class="s1-plan-allocations">
+          ${allocation('sav','적금','지금 1년 적금 하나를 만들어서 12달 동안 매달 이만큼 넣어요. 연 '+game.month.sav+'%')}
+          ${allocation('fund','인덱스 펀드','매달 월급이 들어온 날 그 가격으로 코스피200 인덱스 펀드를 사요.')}
+          <section><h4>현금으로 남기기</h4><div class="s1-plan-controls"><output id="s1-plan-percent"></output></div><p><strong>매달 <output id="s1-plan-cash"></output></strong></p></section>
+        </div>
+      </fieldset>
+      <div class="s1-plan-footer">${year > 1 ? `<button type="button" id="plan-back">◀ ${year - 1}년차 결산</button>` : ''}<button type="button" id="plan-ok">이대로 1년 ▶</button></div>
+    </div>`;
+  const cap = Math.floor(surplus / 10000) * 10000;
+  const sync = active => {
+    for (const key of ['sav', 'fund']) {
+      const limit = cap - draft[key === 'sav' ? 'fund' : 'sav'];
+      const input = box.querySelector(`[data-pi="${key}"]`);
+      if (input !== active) input.value = draft[key] / 10000;
+      box.querySelector(`[data-s1-plan-amount="${key}"]`).value = won(draft[key]);
+      box.querySelector(`[data-pk="${key}"][data-d="-10000"]`).disabled = draft[key] <= 0;
+      box.querySelector(`[data-pk="${key}"][data-d="10000"]`).disabled = draft[key] >= limit;
+    }
+    const cash = surplus - draft.sav - draft.fund;
+    $('#s1-plan-cash').value = won(cash);
+    $('#s1-plan-percent').value = (surplus ? Math.round(cash / surplus * 100) : 0) + '%';
+  };
+  const set = (key, value, input) => {
+    const limit = cap - draft[key === 'sav' ? 'fund' : 'sav'];
+    draft[key] = Math.min(Math.max(0, value), limit);
+    sync(value === draft[key] ? input : null);
+  };
+  box.querySelectorAll('[data-pi]').forEach(input => {
+    input.oninput = () => {
+      input.value = input.value.replace(/\D/g, '');
+      set(input.dataset.pi, (+input.value || 0) * 10000, input);
+    };
+    input.onchange = () => sync();
+    input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) input.blur(); };
+  });
+  box.querySelectorAll('[data-pk]').forEach(button => {
+    button.onclick = () => set(button.dataset.pk, draft[button.dataset.pk] + Number(button.dataset.d));
+  });
+  const back = $('#plan-back');
+  if (back) back.onclick = openYearEnd;
+  $('#plan-ok').onclick = () => { game.applyPlan(draft); closeSmall(); };
+  sync();
+}
+function renderS1Newspaper(ev, date, history, mode, span, body) {
+  const label = mode.k === 'gold' ? '금 1g 가격' : mode.k === 'stock' ? mode.name + ' 주가' : G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
+  const values = history.map(h => {
+    const prices = G.steps[h.i]?.px;
+    return mode.k === 'gold' ? G.months[h.mi]?.gold_g : mode.k === 'stock' ? prices?.stocks?.[mode.name] : prices?.[mode.k];
+  }).filter(Number.isFinite);
+  let chart = '';
+  if (values.length > 1) {
+    const lo = Math.min(...values), range = Math.max(1, Math.max(...values) - lo);
+    const points = values.map((v, i) => [31 + i * 696 / (values.length - 1), 133 - (v - lo) * 78 / range]);
+    const [x0, y0] = points[0], [x1, y1] = points.at(-1);
+    const end = values.at(-1);
+    const current = mode.k === 'stock' || mode.k === 'gold' ? won(end) : end.toLocaleString('ko-KR', {minimumFractionDigits:2,maximumFractionDigits:2});
+    chart = `<figure class="paper-figure"><div class="paper-market-number"><strong>${esc(label)}</strong><span>지금 <b>${current}</b></span></div>
+      <svg class="paper-chart" viewBox="0 0 740 160" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
+        <path d="M12 21V146H730" stroke="#7b7769" fill="none"/><path d="M12 38H730M12 70H730M12 104H730" stroke="#c2bbab" stroke-dasharray="2 2"/>
+        <polyline points="${points.map(point => point.join(',')).join(' ')}" fill="none" stroke="#302e28" stroke-width="1.65"/>
+        <circle cx="${x0}" cy="${y0}" r="2.5" fill="#302e28"/><circle cx="${x1}" cy="${y1}" r="3" fill="#ede9dc" stroke="#302e28" stroke-width="1.5"/>
+      </svg><figcaption>${span} ${esc(label)}</figcaption></figure>`;
+  }
+  return `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><filter id="newsprint-ink" x="-5%" y="-8%" width="110%" height="116%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="68" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale=".62" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
+    <header class="paper-masthead"><strong>${PAPER.S1}</strong><span class="paper-date">${date}</span><button type="button" id="a-x" class="paper-close s1-paper-button" aria-label="신문 닫기"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13"><path d="M2 2l9 9m0-9l-9 9" stroke="#27251f" stroke-width="1.5"/></svg></button></header>
+    <h2 class="paper-headline">${esc(ev.text)}</h2>${chart}<div class="paper-columns${ev.body.length > 120 ? ' is-two-column' : ''}"><p>${body}</p></div>`;
+}
+
+function bindS1News(on) {
+  const title = $('#g-news .h'), icon = $('#news-open'), panel = $('#g-news');
+  const existing = panel.querySelector('.s1-news-sheet');
+  if (!on) {
+    if (existing) {
+      panel.append($('#news-main'), $('#news-more'));
+      title.replaceChildren('오늘의 뉴스', icon);
+      existing.remove();
+    }
+    return;
+  }
+  if (existing) return;
+  const controls = '<span class="s1-news-caption-buttons" aria-hidden="true"><span><svg width="9" height="9" viewBox="0 0 9 9"><path d="M1 7.4h5.2" stroke="#fff" stroke-width="2.6"/></svg></span><span><svg width="9" height="9" viewBox="0 0 9 9"><rect x="1" y="1" width="7" height="7" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M1 1.9h7" stroke="#fff" stroke-width="2"/></svg></span><span><svg width="9" height="9" viewBox="0 0 9 9"><path d="M1 1l7 7M8 1 1 8" stroke="#fff" stroke-width="2.3"/></svg></span></span>';
+  title.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="26" fill="#fff" stroke="#3a5a8a"/><rect x="6" y="3" width="20" height="5" fill="#5f8fd6"/><path d="M10 13h12M10 17h12M10 21h8" stroke="#888" stroke-width="1.5"/></svg>오늘의 뉴스.txt' + controls;
+  const main = $('#news-main'), more = $('#news-more');
+  panel.insertAdjacentHTML('beforeend','<div class="s1-news-sheet"><div class="s1-news-story"></div><div class="s1-news-body"></div></div>');
+  panel.querySelector('.s1-news-story').append(main, icon);
+  panel.querySelector('.s1-news-sheet').append(more);
+}
+
+function renderS1NewsText(news) {
+  const body = $('.s1-news-body');
+  if (body) body.textContent = news?.body?.replace(/\{\{(.+?)\}\}/g, '$1') || '';
 }
