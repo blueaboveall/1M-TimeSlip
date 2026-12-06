@@ -1,0 +1,8 @@
+# S1 디자인 리소스
+
+- `arrow.png`, `hand.png`: [RealWorld Graphics의 Windows XP 커서 모음](https://www.rw-designer.com/cursor-set/windows-xp-complete-edition). 32×32 원본과 클릭 좌표를 유지해 PNG로 변환.
+- `folder.png`, `folder-open.png`: [Software History Society XPIcons](https://github.com/softwarehistorysociety/XPIcons/tree/main/XP)의 FolderClosed 및 FolderOpened.
+- `settings.png`: [Visnalize Windows 7 아이콘 모음](https://github.com/visnalize/resources/tree/main/icons/win7)의 `dsuiext_4137.ico`. 프로토타입에서 선택한 24px 이미지.
+- `navigation.wav`: [Windows XP Start.wav 보관본](https://mls.ovh/soundboard/?dir=xp_sounds).
+- `typing.mp3`: [StavSounds의 Keyboard_Tactile_3](https://freesound.org/people/StavSounds/sounds/766633/), CC0.
+- `wallpaper.jpg`: S1 HTML 프로토타입의 언덕 배경.
