@@ -43,7 +43,8 @@ async function boot() {
   DATA = { months, pauses, events };
   fit(); window.addEventListener('resize', fit);
   bindTitle();
-  askResume(store.get(SAVE_KEY));   // 새로고침·다시 접속: 하던 게임이 있으면 '이어 하기 / 새로 시작'을 먼저 물음
+  const separateResult = readS1ResultWindow();
+  if (!separateResult || !restoreGame(separateResult, true)) askResume(store.get(SAVE_KEY));
   document.addEventListener('keydown', e => {
     if (!$('#ov-resume').hidden) { if (e.key === 'Enter') { e.preventDefault(); $('#resume-go').click(); } return; }
     if (!$('#coach').hidden) {   // 가이드: 엔터·→ = 다음, ← = 이전
@@ -75,7 +76,12 @@ function fit() {
   st.style.margin = `0 0 0 ${Math.max(GTAB_OUT * k, (W - 1280 * k) / 2)}px`;   // 가능하면 가운데, 모자라면 탭 자리만큼만 오른쪽으로
   st.style.transform = `scale(${k})`;
 }
-function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function show(id) {
+  const themed = G?.sc === 'S1' && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id);
+  if (themed) $('#stage').dataset.scenario = 'S1';
+  else delete $('#stage').dataset.scenario;
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+}
 
 function bindTitle() {
   $$('[data-go]').forEach(b => b.onclick = () => {
@@ -121,7 +127,7 @@ function askResume(sv) {
   $('#resume-go').onclick = () => { $('#ov-resume').hidden = true; restoreGame(sv); };
   $('#resume-new').onclick = () => { $('#ov-resume').hidden = true; clearSave(); };
 }
-function restoreGame(sv) {
+function restoreGame(sv, resultWindow = false) {
   if (!sv || sv.v !== SAVE_VER || !DATA.months[sv.sc]) return false;
   try {
     const u = sv.ui; principle = u.principle; Object.assign(opt, u.opt || {});
@@ -130,7 +136,7 @@ function restoreGame(sv) {
     const cash = sv.g.s.cash; Object.keys(sv.g.s).forEach(k => { if (k !== 'cash') g.s[k] = sv.g.s[k]; });
     g.s.cash = cash; g.cumFlow = sv.g.cumFlow || {};   // 현금 넣을 때 쌓인 기록은 저장해 둔 것으로 되돌림
     G = g;
-    if (sv.done) { finish(); return true; }
+    if (sv.done) { finish(false, !resultWindow); return true; }
     feedItems = u.feedItems || []; newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
     guideOnly = false;
     $('#drawer').hidden = true; $('#dock-cards').hidden = false;
@@ -174,7 +180,7 @@ function loop() {                    // 멈춘 동안은 시간이 쌓이지 않
   autoSave();
   if (b) return;
   elapsed += dt;
-  if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(); return; } step(); }
+  if (elapsed >= SPEED[G.mode]) { elapsed = 0; if (G.done) { finish(true); return; } step(); }
   drawFill();
 }
 function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조금씩 차오름
@@ -243,11 +249,10 @@ function absorbNews(list) {
 }
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
 function friendEmoji(by) { const f = G.friends[by]; return f ? f.emoji : '🙂'; }
-const PC_SRC = { board: '게시판', comment: '댓글' };
 // 주변의 이야기: S1 PC통신 화면, S3 단톡방, 그 밖은 말풍선. 오래된 것 위, 새것 아래
 function feedHTML(items) {
   const L = items.slice().reverse(), sc = G.sc;
-  if (sc === 'S1') return `<div class="pc-log">${L.map(e => `<div class="pc-l"><span class="pc-s">[${PC_SRC[e.kind] || '쪽지'}]</span> <span class="pc-w">${esc(friendName(e.by))}&gt;</span> ${esc(e.text)}</div>`).join('')}<div class="pc-l pc-cur">_</div></div>`;
+  if (sc === 'S1') return s1FeedRows(items);
   if (sc === 'S3') return `<div class="kt">${L.map(e => `<div class="kt-m"><span class="kt-a">${friendEmoji(e.by)}</span><div class="kt-c"><div class="kt-n">${esc(friendName(e.by))}</div><div class="kt-r"><div class="kt-b">${esc(e.text)}</div><span class="kt-t">${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)}</span></div></div></div>`).join('')}</div>`;
   return items.map(bubble).join('');
 }
@@ -659,6 +664,7 @@ function openPause(p) {
   pauseCtx.lead = lead;
   drawPause();
   $('#ov-pause').hidden = false;
+  playS1PauseCue();
 }
 function drawPause() {
   const g = G, c = pauseCtx, p = c.p, H = c.H;
@@ -675,7 +681,7 @@ function drawPause() {
       <div class="pm-lead">${c.lead}</div>
       <div class="pm-r1">
         <div class="pm-graph">${miniGraph(H, pauseGraphMode(p))}</div>
-        <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? `<button class="nw-open" id="pm-art" title="기사 보기" aria-label="기사 보기">${NW_ICON}</button>` : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
+        <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? `<button class="nw-open" id="pm-art" title="기사 보기" aria-label="기사 보기">${NW_ICON}</button>` : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${g.sc !== 'S1' && e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
       <div class="pm-r2 ${principle ? '' : 'np'}">
         <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
@@ -807,7 +813,7 @@ function openArticle(ev) {
   A.className = 'art a-' + sc;
   if (sc === 'S1') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-mast"><span class="a-name">${PAPER.S1}</span><span class="a-date">${when}</span></div>
-    <div class="a-sec">경제</div><h2 class="a-h">${head}</h2>${fig}<div class="a-body">${body}</div>`;
+    <h2 class="a-h">${head}</h2>${fig}<div class="a-body${ev.body.length > 120 ? ' s1-long-article' : ''}">${body}</div>`;
   else if (sc === 'S2') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-top"><b>${PAPER.S2}</b><span>뉴스 홈 &gt; 경제 &gt; 증권</span></div>
     <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>`;
@@ -977,6 +983,7 @@ function nextToast() {
 
 /* ---------- 메뉴 (B5) ---------- */
 function bindGame() {
+  bindS1Presentation();
   $('#btn-time').onclick = toggleTime;
   $('#btn-time').textContent = 'Ⅱ'; $('#btn-time').classList.remove('on'); $('#tl-now').classList.remove('stop');
   $('#btn-menu').onclick = () => { $('#ov-menu').hidden = false; $$('#menu-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === G.mode)); };
@@ -1104,11 +1111,15 @@ function drawGuide() {
 function endGuide() { userStop = false; syncTimeUI(); guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); nextInQueue(); run(); }
 
 /* ---------- 끝 ---------- */
-function finish() {
+function finish(openSeparate = false, persist = true) {
   running = false; clearInterval(timer); $('#g-timeline').classList.remove('stopped');
-  store.set('played', 1);
-  saveGame(true);   // 결과 화면에서 새로고침해도 결과 화면으로
+  if (persist) {
+    store.set('played', 1);
+    saveGame(true);   // 결과 화면에서 새로고침해도 결과 화면으로
+  }
   const R = analyze(G); window.__lastResult = R;
   renderResult(R); show('scr-result'); $('#scr-result').scrollTop = 0;
+  if (openSeparate && G.sc === 'S1') openS1ResultWindow(store.get(SAVE_KEY));
 }
+installS1Sound();
 boot();
