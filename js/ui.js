@@ -378,7 +378,7 @@ function renderMarketGraph(svg, H, VW, VH) {
       `<text x="${X(hx(last)) + 10}" y="${Y(lv) + 22}" font-size="12" font-weight="700" fill="${up ? '#d33' : '#2a5bd7'}">처음보다 ${up ? '+' : ''}${Math.round((lv / first - 1) * 100)}%</text>` + graphTicks(X, X0, X1, VH, span);
     hover = j => `<b>${G.label(G.steps[H[j].i])}</b>` + (gold ? `금 1g ${won(v[j])}` : `${G.steps[H[j].i].ym < '2005-11' ? '종합주가지수' : '코스피'} ${v[j].toFixed(2)}`);   // 지수는 그 시점의 이름
   } else {
-    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
+    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1</span>`);
     const names = G.stockNames;
     const ser = names.map(n => { let b = null; return H.map(h => { const p = G.steps[h.i].px.stocks[n]; if (!p) return null; if (b === null) b = p; return p / b; }); });
     const all = ser.flat().filter(x => x);
@@ -1040,7 +1040,7 @@ function guideDemo(kind, raise) {
   if (kind === 'stk' || kind === 'stkmix') {
     demoGraph(false, true);
     graphMode = 'stk'; renderGTabs();
-    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1 (늦게 상장한 종목은 상장한 달부터)</span>`);
+    graphHead(`<strong>주식차트</strong><span class="lg mut">처음 가격 = ×1</span>`);
     const svg = $('#graph'), VW = svg.clientWidth || 800, VH = svg.clientHeight || 215;
     svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`); svg.onmousemove = null;
     const X0 = 50, X1 = VW - 110, Y0 = 18, Y1 = VH - 34, X = i => X0 + (X1 - X0) * i / 11, Y = r => Y1 - (Y1 - Y0) * (Math.log10(r) + 0.35) / 0.8;
