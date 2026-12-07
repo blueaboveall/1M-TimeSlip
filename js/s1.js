@@ -58,7 +58,7 @@ function installS1Sound() {
 }
 
 function playS1Click() {
-  s1NavigationAudio ??= new Audio('img/s1/navigation.wav');
+  s1NavigationAudio ??= new Audio('img/s1/navigation-cc0.wav');
   s1NavigationAudio.volume = .50;
   playS1Audio(s1NavigationAudio);
 }
