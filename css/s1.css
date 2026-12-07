@@ -387,7 +387,7 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
     box-shadow: inset 1px 1px #404040, inset -1px -1px #d4d0c8; font: inherit;
   }
   & #drawer .s1-trade-grid .why .r { width: 174px; }
-  & #drawer .s1-trade-grid .memo { max-width: 242px; }
+  & #drawer .s1-trade-grid .memo { width: min(100%, 250px); }
   & #drawer .s1-trade-grid .why .b { width: 33px; }
   & #drawer .s1-trade-grid .why, & #drawer .s1-trade-grid .stepper { margin: 0 0 4px; }
   & #drawer .s1-trade-grid .hgrid { max-height: 50px; }
