@@ -53,10 +53,14 @@ function installS1Sound() {
     const control = event.target.closest('button:not(:disabled),a[href],[role="button"],input[type="checkbox"]');
     if (!control || control.closest('[aria-disabled="true"]')) return;
     if (control.matches('#news-open,#pm-art,#a-x')) return;
-    s1NavigationAudio ??= new Audio('img/s1/navigation.wav');
-    s1NavigationAudio.volume = .50;
-    playS1Audio(s1NavigationAudio);
+    playS1Click();
   }, { capture: true });
+}
+
+function playS1Click() {
+  s1NavigationAudio ??= new Audio('img/s1/navigation.wav');
+  s1NavigationAudio.volume = .50;
+  playS1Audio(s1NavigationAudio);
 }
 
 function playS1PaperSound(opening) {

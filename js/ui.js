@@ -14,7 +14,7 @@ const opt = { sc: 'S1', mode: 'normal' };
 let principle = null, timer = null, running = false, userStop = false, forcedSc = null;
 const OPEN_SC = ['S1', 'S2', 'S3'];   // 화면에서 열린 시나리오 (S2·S3를 열면 여기에 추가)
 let feedItems = [], newsMain = null, newsMore = [], newsSide = [], feedSig = '';
-let toastQ = [], toastBusy = false;
+let toastQ = [], toastBusy = false, toastTimer = 0;
 let drawer = null;
 let queue = [];                    // 차례로 띄울 창 (만기 → 돈 계획 → 멈춤)
 
@@ -662,7 +662,7 @@ function bindDrawer(H) {
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { qty.value = qty.value.replace(/[^0-9]/g, ''); d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   const hg = H.querySelector('.hgrid'); if (hg) { hg.scrollTop = d.hgScroll || 0; hg.onscroll = () => { d.hgScroll = hg.scrollTop; }; }   // 다시 그려도 스크롤 위치 그대로
   H.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = +b.dataset.pick; d.sel = d.sel === k ? null : k; if (d.err && d.err.f === 'prod') d.err = null; redraw(); });   // 해지·팔 것 고르기 (다시 누르면 취소)
-  const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
+  const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); if (G.sc === 'S1') playS1Click(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
 }
 // 이유를 안 골라도 메모를 적었으면 '기타'로 기록 (메모가 곧 이유)
 function whyOk(reason, memo) { return reason >= 0 || memo.trim() !== ''; }
@@ -1021,12 +1021,12 @@ function yearNews(y) {             // 그해 1~12월 실제 뉴스 (근거표), 
   return pick.sort((x, z) => x.date < z.date ? -1 : 1)
     .map(e => `<div class="ye-n"><span>${+e.date.slice(5, 7)}월</span>${esc(e.text)}${e.note ? '<small>' + esc(e.note) + '</small>' : ''}</div>`).join('');
 }
-const S1_YE_COL = { '예금': '#fffdf5', '적금': '#dde5f0', '채권': '#adc0dc', '금': '#efe3b0', '주식': '#eee0a7', '지수 투자': '#d8d1e6', '빚투·레버리지': '#e6c8c0', '현금': '#d1d8df' };
+const S1_YE_COL = { '예금': '#fffdf5', '적금': '#dde5f0', '채권': '#adc0dc', '금': '#e6b23c', '주식': '#eee0a7', '지수 투자': '#d8d1e6', '빚투·레버리지': '#e6c8c0', '현금': '#d1d8df' };
 function openYearEndS1(y, r, win) {
   const short = n => n === '빚투·레버리지' ? '빚투' : n;
   const rows = [0, 5, 11].map(k => {
     const mx = G.mixMonthly[(y - 1) * 12 + k], tot = YE_ORDER.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;
-    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span class="review-segment" style="width:${p}%;background:${S1_YE_COL[n]}" title="${short(n)} ${Math.round(p)}%">${short(n)} ${Math.round(p)}%</span>`; }).join('');
+    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span class="review-segment" style="width:${p}%;background:${S1_YE_COL[n]}" title="${short(n)} ${Math.round(p)}%">${(short(n).length + 5) * 8.5 + 8 <= p * 7.9 ? short(n) + ' ' + Math.round(p) + '%' : ''}</span>`; }).join('');
     return `<div class="review-row"><b>${k + 1}월</b><div class="review-bar">${segs}</div></div>`;
   }).join('');
   const gn = yearAssetGain(y), keys = YE_ORDER.filter(n => n in gn);
@@ -1080,7 +1080,15 @@ function nextToast() {
   if (toastQ.length && modalOpen()) { el.hidden = true; toastBusy = true; setTimeout(nextToast, 300); return; }
   const t = toastQ.shift();
   if (!t) { el.hidden = true; toastBusy = false; return; }
-  toastBusy = true; el.textContent = t; el.hidden = false; setTimeout(nextToast, 3200);
+  toastBusy = true; el.hidden = false;
+  clearTimeout(toastTimer);
+  if (G && G.sc === 'S1') {
+    el.innerHTML = '<div class="s1-tt"><svg class="s1-flag" aria-hidden="true" width="16" height="16" viewBox="0 0 32 32"><path fill="#f35325" d="M7 5.4c5-2.7 8-1.2 11.1.4l-2.4 9.1c-3.1-1.6-6.1-3.1-11.1-.4z"/><path fill="#81bc06" d="M20 6.7c3.1 1.6 6 2.9 10.2.6l-2.4 9.1c-4.2 2.3-7.1 1-10.2-.6z"/><path fill="#05a6f0" d="M4.1 16.7c5-2.7 8-1.2 11.1.4l-2.4 9.1c-3.1-1.6-6.1-3.1-11.1-.4z"/><path fill="#ffba08" d="M17.1 18c3.1 1.6 6 2.9 10.2.6l-2.4 9.1c-4.2 2.3-7.1 1-10.2-.6z"/></svg><b>Windows</b><button type="button" class="s1-tx" aria-label="닫기"><svg aria-hidden="true" width="9" height="9" viewBox="0 0 9 9"><path d="M1 1l7 7M8 1 1 8" stroke="#fff" stroke-width="2.3"/></svg></button></div><div class="s1-tb"></div><div class="s1-ta"><button type="button" class="s1-ok">확인</button></div>';
+    el.querySelector('.s1-tb').textContent = t;
+    const done = () => { clearTimeout(toastTimer); nextToast(); };
+    el.querySelector('.s1-tx').onclick = done; el.querySelector('.s1-ok').onclick = done;
+  } else el.textContent = t;
+  toastTimer = setTimeout(nextToast, 3200);
 }
 
 /* ---------- 메뉴 (B5) ---------- */
