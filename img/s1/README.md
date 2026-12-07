@@ -3,7 +3,7 @@
 - `arrow.png`, `hand.png`: [RealWorld Graphics의 Windows XP 커서 모음](https://www.rw-designer.com/cursor-set/windows-xp-complete-edition). 32×32 원본과 클릭 좌표를 유지해 PNG로 변환.
 - `folder.png`, `folder-open.png`: [Software History Society XPIcons](https://github.com/softwarehistorysociety/XPIcons/tree/main/XP)의 FolderClosed 및 FolderOpened.
 - `settings.png`: [Visnalize Windows 7 아이콘 모음](https://github.com/visnalize/resources/tree/main/icons/win7)의 `dsuiext_4137.ico`. 프로토타입에서 선택한 24px 이미지.
-- `navigation-soft-click.wav`: 짧게 감쇠하는 공명음과 대역 제한 노이즈를 합성한 S1 클릭음. 외부 음원 샘플을 사용하지 않음.
+- `navigation-mechanical-click.wav`: 걸쇠가 걸리고 닫히는 두 타격을 노이즈와 짧은 공명음으로 합성한 S1 클릭음. 외부 음원 샘플을 사용하지 않음.
 - `typing.mp3`: [StavSounds의 Keyboard_Tactile_3](https://freesound.org/people/StavSounds/sounds/766633/), CC0.
 - `paper-open.mp3`: [OwlStorm의 Page Turn (1)](https://freesound.org/people/OwlStorm/sounds/151220/), CC0.
 - `paper-close.mp3`: [Ym_The_Cosmic의 Flipping Page Back](https://freesound.org/people/Ym_The_Cosmic/sounds/858467/), CC0.
