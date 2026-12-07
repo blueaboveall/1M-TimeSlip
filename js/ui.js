@@ -636,7 +636,10 @@ function drawDrawer() {
   }
   d.wkey = wkey;
   // 창 안의 정보 줄(가격·보유·평균단가, 금리·만기 등)은 가운데점 대신 ' / '로 구분
-  [c1, c2, row] = [c1, c2, row].map(x => x.replace(/ · /g, ' / '));
+  [c1, c2, row] = [c1, c2, row].map(x => x.replace(/<div class="dw-info">(.*?)<\/div>/g, (m, t) => {   // 설명 줄이 끊길 땐 덩어리(/ 로 나뉜 것) 단위로만 줄바꿈
+    const parts = t.split(' · '); if (parts.length < 2) return m;
+    return '<div class="dw-info">' + parts.map((q, i) => `<span class="nb">${q}${i < parts.length - 1 ? ' /' : ''}</span>`).join(' ') + '</div>';
+  }).replace(/ · /g, ' / '));
   if (warn && buy && !G.firstWarn[wkey]) row += `<span class="warn">⚠ ${warn}</span>`;
   let topWarn = '';
   if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이

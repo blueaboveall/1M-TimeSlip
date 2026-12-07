@@ -979,3 +979,4 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   & .side { flex: 378 1 0; min-width: 0; }
   & .s1-grain { width: 100%; height: 100%; }
 }
+#stage[data-scenario="S1"] .dw-info .nb { display: inline-block; }
