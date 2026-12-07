@@ -553,6 +553,7 @@ function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${M
 
 function drawDrawer() {
   const d = drawer, g = G, s = g.s, m = g.month, A = d.asset, buy = d.tab === 0;
+  const showHoldingsSummary = g.sc !== 'S1';
   let c1 = '', c2 = '', act = '', row = '', warn = '', wkey = 'price';
   d.max = 0; d.span = false;
   if (A === '예금' || A === '적금') {
@@ -564,7 +565,7 @@ function drawDrawer() {
     if (buy) {
       c1 = `<div class="dw-lab">상품</div><div class="pbox">${dep ? '1년 정기예금' : '1년 정기적금'}</div><div class="dw-info">연 ${dep ? m.dep : m.sav}% · ${dep ? '1년 고정' : '12회'}</div>`;
       c2 = moneyCol(dep ? '얼마?' : '매달 얼마?'); act = dep ? '넣기 ▶' : '가입 ▶';
-      if (list.length) row = `<span class="k">가입 중</span><span class="sum">${list.length}개 · ${dep ? `합계 ${won(list.reduce((a, x) => a + x.amt, 0))}` : `매달 합계 ${won(list.reduce((a, x) => a + x.monthly, 0))}`}</span><button class="sum-go" data-totab="1">해지 탭에서 보기 ▶</button>`;
+      if (showHoldingsSummary && list.length) row = `<span class="k">가입 중</span><span class="sum">${list.length}개 · ${dep ? `합계 ${won(list.reduce((a, x) => a + x.amt, 0))}` : `매달 합계 ${won(list.reduce((a, x) => a + x.monthly, 0))}`}</span><button class="sum-go" data-totab="1">해지 탭에서 보기 ▶</button>`;
     } else {
       d.span = true;   // 목록은 왼쪽 두 칸을 합쳐서, 많으면 그 안에서 스크롤
       if (d.sel != null && !list[d.sel]) d.sel = null;
@@ -581,7 +582,7 @@ function drawDrawer() {
       c1 = `<div class="dw-lab">종류${errTag('prod')}</div><div class="chips two">${Object.entries(BOND_TYPES).map(([k, b]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${m.bond[k] == null ? 'disabled title="2000년 10월부터 있어요"' : ''}>${b.name}<small>${m.bond[k] != null ? '연 ' + m.bond[k] + '%' : '아직 없음'}</small></button>`).join('')}</div><div class="dw-info">산 달 금리로 고정 · 이자 6개월마다</div>`;
       c2 = moneyCol('얼마?'); act = '사기 ▶';
       wkey = d.prod === 'bbb3' ? 'bbb3' : 'bond'; warn = RISK_WARN[wkey];
-      if (s.bonds.length) row = `<span class="k">가진 채권</span><span class="sum">${s.bonds.length}개 · 산 금액 ${won(s.bonds.reduce((a, b) => a + b.face, 0))} · 지금 팔면 ${won(s.bonds.reduce((a, b) => a + g.bondValue(b), 0))}</span><button class="sum-go" data-totab="1">팔기 탭에서 보기 ▶</button>`;
+      if (showHoldingsSummary && s.bonds.length) row = `<span class="k">가진 채권</span><span class="sum">${s.bonds.length}개 · 산 금액 ${won(s.bonds.reduce((a, b) => a + b.face, 0))} · 지금 팔면 ${won(s.bonds.reduce((a, b) => a + g.bondValue(b), 0))}</span><button class="sum-go" data-totab="1">팔기 탭에서 보기 ▶</button>`;
     } else {
       d.span = true;
       if (d.sel != null && !s.bonds[d.sel]) d.sel = null;
@@ -615,7 +616,7 @@ function drawDrawer() {
     act = buy ? (mg ? '빌려서 사기 ▶' : '사기 ▶') : (mg ? '팔고 갚기 ▶' : '팔기 ▶');
     if (mg) {
       const loans = g.marginNames.filter(n => s.margin[n].n);
-      if (loans.length) row = `<span class="k">빌린 돈</span><span class="sum">${loans.length}종목 · 합계 ${won(loans.reduce((a, n) => a + s.margin[n].loan, 0))} · 가장 낮은 담보비율 ${Math.round(Math.min(...loans.map(n => g.marginRatio(n))) * 100)}%</span>${buy ? '<button class="sum-go" data-totab="1">갚기 탭에서 보기 ▶</button>' : ''}`;
+      if (showHoldingsSummary && loans.length) row = `<span class="k">빌린 돈</span><span class="sum">${loans.length}종목 · 합계 ${won(loans.reduce((a, n) => a + s.margin[n].loan, 0))} · 가장 낮은 담보비율 ${Math.round(Math.min(...loans.map(n => g.marginRatio(n))) * 100)}%</span>${buy ? '<button class="sum-go" data-totab="1">갚기 탭에서 보기 ▶</button>' : ''}`;
       if (buy) { wkey = 'margin'; warn = RISK_WARN.margin; }
     } else if (buy) warn = RISK_WARN.price;
   } else if (A === '지수 투자') {
