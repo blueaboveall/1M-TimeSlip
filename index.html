@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=20261203zn">
-<link rel="stylesheet" href="css/s1.css?v=20261207d">
+<link rel="stylesheet" href="css/s1.css?v=20261207j">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
@@ -50,6 +50,7 @@
 
 <!-- B1 플레이 메인 -->
 <section id="scr-game" class="screen">
+  <svg class="s1-grain" aria-hidden="true" width="1280" height="820"><filter id="s1gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  1.4 0 0 0 -.15"/></filter><rect width="1280" height="820" filter="url(#s1gr)"/></svg>
   <div class="gtabs" id="gtabs"></div>
   <div class="game">
     <section class="card timeline" id="g-timeline">
@@ -65,8 +66,8 @@
     <div class="mid">
       <section class="card left">
         <div class="money" id="money">
-          <div class="mbox"><div class="mlab">총자산</div><div class="mval" id="m-total">₩0</div></div>
-          <div class="mbox"><div class="mlab">현금</div><div class="mval" id="m-cash">₩0</div></div>
+          <div class="mbox"><div class="mlab">총자산<span class="s1-acc" hidden>(<u>T</u>):</span></div><div class="mval" id="m-total">₩0</div></div>
+          <div class="mbox"><div class="mlab">현금<span class="s1-acc" hidden>(<u>C</u>):</span></div><div class="mval" id="m-cash">₩0</div></div>
           <div class="mflow"><div><span>월급</span><span id="m-sal"></span></div><div><span>생활비</span><span id="m-liv"></span></div><div><span id="m-pl-l">투자 손익</span><span id="m-pl"></span></div></div>
         </div>
         <div class="graph" id="g-graph">
@@ -114,6 +115,7 @@
   <div class="overlay" id="ov-quit" hidden>
     <div class="menu quit">
       <h2>시뮬레이션을 끝낼까요?</h2>
+      <h3 class="s1-q">시뮬레이션을 끝낼까요?</h3>
       <p class="q-t">처음 화면으로 돌아가요.<br>이번 판 기록은 남지 않아요.</p>
       <div class="q-b"><button class="mb" id="quit-no">취소</button><button class="mb dark" id="quit-yes">종료하기</button></div>
     </div>
@@ -135,7 +137,7 @@
 </div>
 <script src="js/engine.js?v=20261203zn"></script>
 <script src="js/report.js?v=20261207c"></script>
-<script src="js/s1.js?v=20261207e"></script>
-<script src="js/ui.js?v=20261207f"></script>
+<script src="js/s1.js?v=20261207j"></script>
+<script src="js/ui.js?v=20261207j"></script>
 </body>
 </html>

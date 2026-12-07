@@ -317,7 +317,25 @@ function render() {
   }
   renderMix(); renderGraph(); renderDock();
 }
+const S1_MIX = { '주식': ['주식', '#316ac5'], '예금': ['예금', '#9dbcf0'], '적금': ['적금', '#64a33b'], '현금': ['현금', '#b8b5a6'], '채권': ['채권', '#65a59c'], '지수 투자': ['지수 투자', '#9e8abb'], '금': ['금', '#e7bc47'], '빚투·레버리지': ['빚투', '#b96c5c'] };
+const S1_STOCK_MIX = ['#316ac5', '#e7bc47', '#aaa0bf', '#64a33b', '#b96c5c'];
+function renderMixS1() {
+  const title = $('#g-mix strong'), stk = typeof graphMode !== 'undefined' && graphMode === 'stk';
+  let items = [];
+  if (stk) {
+    title.textContent = '현재 주식 구성';
+    items = G.stockNames.map((n, k) => ({ n, v: (G.s.stocks[n].n + G.s.margin[n].n) * (G.px(n) || 0), c: S1_STOCK_MIX[k % 5] })).filter(o => o.v > 0);
+  } else {
+    title.textContent = '현재 자산 구성';
+    items = Object.entries(G.mix()).filter(([, x]) => x > 0.5).map(([k, x]) => ({ n: (S1_MIX[k] || [k])[0], v: x, c: (S1_MIX[k] || [0, '#b8b5a6'])[1] }));
+  }
+  const tot = items.reduce((a, o) => a + o.v, 0);
+  if (!tot) { $('#mixbar').innerHTML = '<span style="flex:1"></span>'; $('#mixlg').innerHTML = '<span class="mut">' + (stk ? '가진 주식이 없어요' : '아직 자산이 없어요') + '</span>'; return; }
+  $('#mixbar').innerHTML = items.map(o => `<span style="flex:${o.v};background:${o.c}"></span>`).join('');
+  $('#mixlg').innerHTML = items.map(o => `<span><i style="background:${o.c}"></i>${o.n} ${Math.round(o.v / tot * 100)}%</span>`).join('');
+}
 function renderMix() {
+  if (G.sc === 'S1') return renderMixS1();
   const title = $('#g-mix strong');
   if (typeof graphMode !== 'undefined' && graphMode === 'stk') {   // 주식차트를 켜 둔 동안: 가진 주식(빚투로 산 것 포함)을 종목별 평가액 비율로
     title.textContent = '현재 주식 구성';
@@ -341,7 +359,7 @@ const STOCK_COL = ['#1f2328', '#2a5bd7', '#d33', '#2f9e44', '#8a5a00'];
 function idxName() { return G.step && G.step.ym < '2005-11' ? '종합주가지수' : '코스피'; }   // 이름 바뀐 날 2005-11-01
 function renderGTabs() {
   const box = $('#gtabs'); if (!box) return;
-  const nm = { me: '내 자산', idx: idxName(), stk: '주식차트', gold: '금' };
+  const nm = { me: '내 자산', idx: idxName(), stk: G.sc === 'S1' ? '주식 차트' : '주식차트', gold: '금' };
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
   const g = $('#g-graph'), scr = $('#scr-game');
@@ -408,7 +426,21 @@ function renderMarketGraph(svg, H, VW, VH) {
   };
   svg.onmouseleave = () => { tip.hidden = true; };
 }
+const S1_LINE = ['#245bbc', '#a17322', '#7b6f94', '#3a733b', '#a17322'];
+function s1SkinGraph(svg, VW, VH) {
+  let t = svg.innerHTML;
+  STOCK_COL.forEach((c, k) => { t = t.split(`stroke="${c}" stroke-width="3" stroke-linejoin`).join(`stroke="${S1_LINE[k]}" stroke-width="2" stroke-linejoin`).split(`fill="${c}">`).join(`fill="${S1_LINE[k]}">`); });
+  t = t.replace(/<polygon[^>]*>(<\/polygon>)?/g, '').replace(/r="7" fill="#fff" stroke="#1f2328" stroke-width="3"/g, 'r="4" fill="#fff" stroke="#214982" stroke-width="2"').replace(/r="6" fill="#1f2328"/g, 'r="4" fill="#245bbc"').replace(/stroke="#1f2328" stroke-width="4"/g, 'stroke="#245bbc" stroke-width="2.5"')
+    .replace(/stroke="#1f2328" stroke-width="3"/g, 'stroke="#7a7a72" stroke-width="1"').replace(/stroke="#8a94a0" stroke-width="3"/g, 'stroke="#3a733b" stroke-width="1.5"')
+    .replace(/stroke="#(c9d1db|dde2e8)"/g, 'stroke="#dddfdf"').replace(/stroke="#1d4f91" stroke-width="3.5"/g, 'stroke="#245bbc" stroke-width="2.5"').replace(/stroke="#b8860b" stroke-width="3.5"/g, 'stroke="#a17322" stroke-width="2.5"')
+    .replace(/font-weight="(900|700)"/g, 'font-weight="400"').replace(/fill="#1f2328"/g, 'fill="#245bbc"').replace(/ fill="#(6b7480|4b535d)"/g, ' fill="#323232"');
+  svg.innerHTML = '<rect x="0" y="0" width="' + VW + '" height="' + VH + '" fill="#fbfcfd" stroke="#aca899"/>' + t;
+}
 function renderGraph() {
+  renderGraph0();
+  if (G.sc === 'S1') { const svg = $('#graph'); s1SkinGraph(svg, svg.clientWidth || 800, svg.clientHeight || 215); }
+}
+function renderGraph0() {
   const H = G.history, svg = $('#graph');
   renderGTabs();
   if (graphMode !== 'me') { const VW0 = svg.clientWidth || 800, VH0 = svg.clientHeight || 215; svg.setAttribute('viewBox', `0 0 ${VW0} ${VH0}`); renderMarketGraph(svg, H, VW0, VH0); return; }
@@ -699,11 +731,11 @@ function drawPause() {
     <div class="pm-b">
       <div class="pm-lead">${c.lead}</div>
       <div class="pm-r1">
-        <div class="pm-graph">${miniGraph(H, pauseGraphMode(p))}</div>
+        <div class="pm-graph">${g.sc === 'S1' && !guideOnly ? miniGraphS1(H, pauseGraphMode(p)) : miniGraph(H, pauseGraphMode(p))}</div>
         <div class="pm-news"><span class="l">오늘의 뉴스${head && head.body ? `<button class="nw-open" id="pm-art" title="기사 보기" aria-label="기사 보기">${NW_ICON}</button>` : ''}</span><span class="t">${head ? esc(head.text) : '이번 주에는 큰 소식이 없어요'}</span>${nmain.filter(e => e !== head).map(e => `<span class="d sub">${esc(e.text)}</span>`).join('')}${nside.map(e => `<span class="d"><span class="tag ${e.type === 'alert' ? 'alert' : ''}">${g.sc !== 'S1' && e.type === 'alert' ? '경보' : '공시'}</span>${esc(e.text)}</span>`).join('')}</div>
       </div>
       <div class="pm-r2 ${principle ? '' : 'np'}">
-        <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span><span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span></div>
+        <div class="pm-box"><span class="l">투자 손익 (${p.kind === 'drop' ? '지수 최고점부터' : '1년 전부터'})</span>${g.sc === 'S1' ? `<span class="v ${gain < 0 ? 'loss' : ''}">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))} <small>(${pctTxt(gain / base)})</small></span>` : `<span class="v" style="color:${gain >= 0 ? 'var(--up)' : 'var(--down)'}">${pctTxt(gain / base)}</span><span class="s">${gain >= 0 ? '+' : '−'}${won(Math.abs(gain))}</span>`}</div>
         <div class="pm-box"><span class="l">현금</span><span class="v">${won(S.cash)}</span></div>
         ${principle ? `<div class="pm-box y"><span class="l">내 원칙</span><span class="v">"${esc(principleLine(2).slice(2))}"</span></div>` : ''}
         <div class="pm-box f sc-${g.sc}"${g.sc === 'S1' ? ' role="region" tabindex="0" aria-label="주변의 이야기"' : ''}><span class="l">주변의 이야기</span>${feed.length ? (g.sc === 'S2' ? feed.slice().reverse().map(e => `<div class="pm-bub"><b>${esc(friendName(e.by))}</b> ${esc(e.text)}</div>`).join('') : feedHTML(feed.slice().reverse())) : '<span class="s">조용해요</span>'}</div>
@@ -730,6 +762,19 @@ function pauseGraphMode(p) {
   if (ev.stock && G.stockNames.includes(ev.stock)) return { k: 'stock', name: ev.stock, from: '1년 전' };
   if (/코스닥/.test(ev.text || '')) return { k: 'kosdaq', from: '1년 전' };
   return { k: 'kospi', from: '1년 전' };
+}
+function miniGraphS1(H, mode) {
+  const idxN = G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
+  const val = mode ? (h => { const px = G.steps[h.i].px; return mode.k === 'gold' ? G.months[h.mi].gold_g : mode.k === 'stock' ? (px.stocks || {})[mode.name] : px[mode.k]; }) : (h => h.total);
+  H = H.filter(h => { const v = val(h); return v != null && !isNaN(v); });
+  const V = H.map(val); if (!V.length) return '';
+  const mx = Math.max(...V), mn = Math.min(...V), pad = (mx - mn) * 0.1 || mx * 0.05;
+  const X = k => 15 + 530 * k / Math.max(V.length - 1, 1), Y = v => 86 - 76 * (v - mn + pad) / (mx - mn + 2 * pad);
+  const n = V.length - 1;
+  const title = !mode ? '내 총자산' : mode.k === 'gold' ? '금 1g 가격' : mode.k === 'stock' ? `${mode.name} 주가` : mode.k === 'kosdaq' ? '코스닥' : idxN;
+  const f = v => !mode || mode.k === 'stock' || mode.k === 'gold' ? won(v) : v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const from = mode && mode.from === '최고점' ? '최고점부터' : '1년 전부터';
+  return `<div class="pg-head"><b>${title}</b><strong>${f(V[n])}</strong></div><svg viewBox="0 0 560 100" preserveAspectRatio="none" role="img" aria-label="${title} 시세"><path d="M15 28H545M15 55H545M15 82H545" stroke="#e0e3e6"/><polyline points="${V.map((v, k) => X(k).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="#275baa" stroke-width="2"/><circle cx="${X(n).toFixed(1)}" cy="${Y(V[n]).toFixed(1)}" r="4" fill="#fff" stroke="#275baa" stroke-width="2"/><text x="15" y="97" fill="#424650">${from}</text></svg>`;
 }
 function miniGraph(H, mode) {
   const idxName = G.step.ym < '2005-11' ? '종합주가지수' : '코스피';
@@ -976,8 +1021,40 @@ function yearNews(y) {             // 그해 1~12월 실제 뉴스 (근거표), 
   return pick.sort((x, z) => x.date < z.date ? -1 : 1)
     .map(e => `<div class="ye-n"><span>${+e.date.slice(5, 7)}월</span>${esc(e.text)}${e.note ? '<small>' + esc(e.note) + '</small>' : ''}</div>`).join('');
 }
+const S1_YE_COL = { '예금': '#fffdf5', '적금': '#dde5f0', '채권': '#adc0dc', '금': '#efe3b0', '주식': '#eee0a7', '지수 투자': '#d8d1e6', '빚투·레버리지': '#e6c8c0', '현금': '#d1d8df' };
+function openYearEndS1(y, r, win) {
+  const short = n => n === '빚투·레버리지' ? '빚투' : n;
+  const rows = [0, 5, 11].map(k => {
+    const mx = G.mixMonthly[(y - 1) * 12 + k], tot = YE_ORDER.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;
+    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span class="review-segment" style="width:${p}%;background:${S1_YE_COL[n]}" title="${short(n)} ${Math.round(p)}%">${short(n)} ${Math.round(p)}%</span>`; }).join('');
+    return `<div class="review-row"><b>${k + 1}월</b><div class="review-bar">${segs}</div></div>`;
+  }).join('');
+  const gn = yearAssetGain(y), keys = YE_ORDER.filter(n => n in gn);
+  const gains = keys.map(n => `<span><i style="background:${S1_YE_COL[n]}" aria-hidden="true"></i>${short(n)} <b class="${gn[n] < 0 ? 'review-loss' : ''}">${gn[n] < 0 ? '−' : '+'}${won(Math.abs(gn[n]))}</b></span>`).join('') || '<span>현금으로만 가지고 있었어요</span>';
+  const box = $('#small-box');
+  box.className = 'pm plan ye s1-year-plan';
+  box.innerHTML = `<div class="pm-h"><b>${y}년차 결산</b><span>${y}년차 12월 말</span></div>
+    <div class="s1-plan-content s1-review">
+      <h3>${y}년차가 끝났어요. 내 돈은 ${won(r.end)}</h3>
+      <div class="s1-plan-totals review-totals">
+        <fieldset class="s1-plan-total"><legend>${y === 1 ? '넣은 돈 (시작 100만원 포함)' : '넣은 돈 (올해 새로)'}</legend><strong>+${won(r.contrib)}</strong></fieldset>
+        <fieldset class="s1-plan-total"><legend>올해 투자 손익</legend><strong>${r.gain >= 0 ? '+' : '−'}${won(Math.abs(r.gain))}</strong></fieldset>
+        <fieldset class="s1-plan-total"><legend>올해 물가</legend><strong>${pctTxt(r.infl)}</strong></fieldset>
+        <fieldset class="s1-plan-total"><legend>물가와 비교</legend><strong>${win ? '물가를 이겼어요' : '물가에 졌어요'}</strong></fieldset>
+      </div>
+      <section class="review-assets">
+        <header><h4>올해 내 돈은 어디에 있었나</h4><small>넣은 비율이 어떻게 바뀌었는지, 어디서 벌고 잃었는지 보여줘요</small></header>
+        ${rows}
+        <div class="review-gains"><b>올해 자산별 손익</b>${gains}</div>
+      </section>
+      <div class="s1-plan-footer"><button type="button" id="ye-next">올해 돈 계획 ▶</button></div>
+    </div>`;
+  $('#ov-small').hidden = false;
+  $('#ye-next').onclick = () => openPlan();
+}
 function openYearEnd() {
   const y = Math.floor(G.step.mi / 12), r = yearSummary(y), win = r.rate >= r.infl;
+  if (G.sc === 'S1' && !guideOnly) return openYearEndS1(y, r, win);
   $('#small-box').className = 'pm plan ye';
   $('#small-box').innerHTML = `
     <div class="pm-h dark-h"><b>${y}년차 결산</b><span>${y}년차 12월 말</span></div>

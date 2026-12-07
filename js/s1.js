@@ -114,7 +114,10 @@ function bindS1Presentation() {
   }
   $('#feed').tabIndex = 0;
   $$('#tl-cells span').forEach((cell, index) => { cell.dataset.year = (index + 1) + '년차'; });
-  if (!$('.s1-dock-title')) $('#dock-cards').insertAdjacentHTML('beforebegin', '<div class="s1-dock-title">투자하기</div>');
+  if (!$('.s1-dock-title')) {
+    $('#dock-cards').insertAdjacentHTML('beforebegin', '<div class="s1-dock-title">투자하기</div>');
+    const cb = $('.s1-news-caption-buttons'); if (cb) $('.s1-dock-title').append(cb.cloneNode(true));
+  }
   if (!feed.querySelector('.s1-feed-form')) {
     $('#feed').insertAdjacentHTML('beforebegin', '<div class="s1-feed-caption" aria-hidden="true"><span>번호</span><span>이름</span><span>제목</span></div>');
     feed.insertAdjacentHTML('beforeend', '<form class="s1-feed-form"><label for="s1-feed-title">선택&gt;</label><input id="s1-feed-title" maxlength="80" autocomplete="off" placeholder=" " aria-label="게시글 제목"><span class="pc-cur" aria-hidden="true">█</span></form>');
@@ -272,6 +275,15 @@ function bindS1News(on) {
 function renderS1NewsText(news) {
   const body = $('.s1-news-body');
   if (body) body.textContent = news?.body?.replace(/\{\{(.+?)\}\}/g, '$1') || '';
+  fitS1News();
+}
+const S1_NEWS_FIT = [[15, 12], [14, 12], [14, 11.5], [13, 11], [13, 10.5], [12, 10]];
+function fitS1News() {
+  const sheet = $('.s1-news-sheet'); if (!sheet) return;
+  for (const [h, b] of S1_NEWS_FIT) {
+    sheet.style.setProperty('--s1-nh', h + 'px'); sheet.style.setProperty('--s1-nb', b + 'px');
+    if (sheet.scrollHeight <= sheet.clientHeight + 1 && sheet.scrollWidth <= sheet.clientWidth + 1) break;
+  }
 }
 function renderS1TradeWindow(title, tabs, columns, action, summary) {
   const group = (content, wide = false) => {
