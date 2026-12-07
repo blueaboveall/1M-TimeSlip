@@ -97,6 +97,40 @@ function playS1PauseCue() {
   tone.stop(start + .19);
 }
 
+/* ---- 합성 효과음 (직접 만든 소리라 저작권 문제 없음) ---- */
+function s1Ctx() {
+  if (G?.sc !== 'S1') return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !navigator.userActivation?.hasBeenActive) return null;
+  s1PauseAudio ??= new AC();
+  if (s1PauseAudio.state === 'suspended') s1PauseAudio.resume().catch(() => {});
+  return s1PauseAudio;
+}
+function s1Note(ctx, { f, t = 0, dur = .3, type = 'sine', vol = .05, attack = .008, to = 0 }) {
+  const at = ctx.currentTime + t, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + dur);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(.0008, at + dur);
+  o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + dur + .02);
+}
+// 알림창 "딩": 맑은 종소리 (기본음 + 배음 두 개가 천천히 사라짐)
+function playS1Alert() {
+  const c = s1Ctx(); if (!c) return;
+  s1Note(c, { f: 988, dur: .75, vol: .07 });
+  s1Note(c, { f: 1976, dur: .45, vol: .025 });
+  s1Note(c, { f: 1318, t: .11, dur: .9, vol: .06 });
+}
+// PC통신 터미널 벨(^G): 짧고 거친 삑
+function playS1Bell() {
+  const c = s1Ctx(); if (!c) return;
+  s1Note(c, { f: 880, dur: .16, type: 'square', vol: .022, attack: .003 });
+}
+// 게임 시작음: 위로 올라가는 짧은 아르페지오 뒤에 부드러운 화음이 길게 퍼짐
+function playS1Startup() {
+  const c = s1Ctx(); if (!c) return;
+  [392, 587, 784, 988].forEach((f, i) => s1Note(c, { f, t: i * .2, dur: .9, vol: .05, attack: .02 }));
+  [196, 392, 494, 587, 784].forEach(f => s1Note(c, { f, t: .8, dur: 2.2, vol: .03, attack: .25 }));
+}
+
 function s1FeedRows(entries) {
   const oldToNew = entries.slice().reverse();
   return '<div class="pc-log">' + oldToNew.map((entry, index) =>
@@ -228,7 +262,11 @@ function drawS1YearPlan(game, draft, surplus) {
   });
   const back = $('#plan-back');
   if (back) back.onclick = openYearEnd;
-  $('#plan-ok').onclick = () => { game.applyPlan(draft); closeSmall(); };
+  $('#plan-ok').onclick = () => {
+    const first = game.step.mi === 0;
+    game.applyPlan(draft); closeSmall();
+    if (first) playS1Startup();   // 첫 '올해 돈 계획'을 닫고 윈도우 화면이 처음 보일 때 한 번
+  };
   sync();
 }
 function renderS1Newspaper(ev, date, history, mode, span, body) {

@@ -10,3 +10,4 @@
 - `wallpaper.jpg`: S1 HTML 프로토타입의 언덕 배경.
 - `dos-saemmul.woff`: 독립 HTML에 포함된 도스샘물 (Damheo Lee), [원본 프로젝트](https://github.com/hurss/fonts) · [라이선스](DOSSaemmul-LICENSE.txt).
 - `paper.webp`: 독립 HTML에서 사용한 찢긴 종이 질감.
+- 알림창 "딩", 게임 시작음, PC통신 터미널 벨: 파일 없이 `js/s1.js`의 Web Audio(`playS1Alert`·`playS1Startup`·`playS1Bell`)로 직접 합성한 소리. 외부 음원을 쓰지 않아 별도 저작권 표기가 필요 없음.

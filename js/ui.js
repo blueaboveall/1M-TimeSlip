@@ -257,13 +257,14 @@ function doneModal() { setTimeout(() => { nextInQueue(); }, 0); }
 
 /* ---------- 뉴스·피드 ---------- */
 function absorbNews(list) {
-  const st = G.step;
+  const st = G.step; let gotPost = false;
   if (st.first) { newsMore = []; newsSide = []; }
   list.forEach(e => {
     if (e.type === 'news') { if (newsMain && newsMain.date.slice(0, 7) === e.date.slice(0, 7)) newsMore.unshift(newsMain); newsMain = e; }   // 같은 달 뉴스만 아래에
     else if (e.type === 'disclosure' || e.type === 'alert') newsSide.unshift(e);
-    else if (e.type === 'friend' || e.type === 'rumor') feedItems.unshift(e);
+    else if (e.type === 'friend' || e.type === 'rumor') { feedItems.unshift(e); gotPost = true; }
   });
+  if (gotPost && G.sc === 'S1' && !guideOnly) playS1Bell();
   newsMore = newsMore.slice(0, 2); newsSide = newsSide.slice(0, 2); feedItems = feedItems.slice(0, 8);
 }
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
@@ -1097,6 +1098,7 @@ function nextToast() {
   toastBusy = true; el.hidden = false;
   clearTimeout(toastTimer);
   if (G && G.sc === 'S1') {
+    playS1Alert();
     el.innerHTML = '<div class="s1-tt"><svg class="s1-flag" aria-hidden="true" width="16" height="16" viewBox="0 0 32 32"><path fill="#f35325" d="M7 5.4c5-2.7 8-1.2 11.1.4l-2.4 9.1c-3.1-1.6-6.1-3.1-11.1-.4z"/><path fill="#81bc06" d="M20 6.7c3.1 1.6 6 2.9 10.2.6l-2.4 9.1c-4.2 2.3-7.1 1-10.2-.6z"/><path fill="#05a6f0" d="M4.1 16.7c5-2.7 8-1.2 11.1.4l-2.4 9.1c-3.1-1.6-6.1-3.1-11.1-.4z"/><path fill="#ffba08" d="M17.1 18c3.1 1.6 6 2.9 10.2.6l-2.4 9.1c-4.2 2.3-7.1 1-10.2-.6z"/></svg><b>Windows</b><button type="button" class="s1-tx" aria-label="닫기"><svg aria-hidden="true" width="9" height="9" viewBox="0 0 9 9"><path d="M1 1l7 7M8 1 1 8" stroke="#fff" stroke-width="2.3"/></svg></button></div><div class="s1-tb"></div><div class="s1-ta"><button type="button" class="s1-ok">확인</button></div>';
     el.querySelector('.s1-tb').textContent = t;
     const done = () => { clearTimeout(toastTimer); nextToast(); };
