@@ -714,7 +714,7 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   & .s1-feed-form .pc-cur { position: absolute; left: 36.3px; top: 2px; width: 8px; height: 14px; font-size: 0; background: #e8ecff; animation: bl 1s steps(1) infinite; }
   & .s1-feed-form input { font: inherit; color: #e8ecff; caret-color: #e8ecff; padding: 0; }
   & .s1-feed-form input:focus { outline: none; }
-  & .feed .empty { color: #e8ecff; }
+  & .feed .empty { color: #e8ecff; font: 400 12.5px/1.55 'DOS Saemmul', monospace; }
 
   /* ----- 오늘의 뉴스: 글자가 넘치면 한 단계씩 줄임 ----- */
   & .s1-news-story .headline { font-size: var(--s1-nh, 15px); }
@@ -972,3 +972,10 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
 #stage[data-scenario="S1"] .toast { --s1-msg-font: 'Gulim','굴림','Dotum','돋움','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo','Noto Sans KR',sans-serif; font: 400 13px/1.6 var(--s1-msg-font); letter-spacing: 0; }
 #stage[data-scenario="S1"] .toast .s1-flag { flex: none; margin-right: 6px; }
 #stage[data-scenario="S1"] .toast .s1-ok { font: 400 12px var(--s1-msg-font); }
+
+/* ----- 창 크기에 꽉 차는 게임 화면: 왼쪽(내 자산)과 오른쪽(뉴스·주변의 이야기)이 넓어진 만큼 비율대로 늘어남 ----- */
+#stage[data-scenario="S1"] {
+  & .left { flex: 866 1 0; width: auto; min-width: 0; }
+  & .side { flex: 378 1 0; min-width: 0; }
+  & .s1-grain { width: 100%; height: 100%; }
+}

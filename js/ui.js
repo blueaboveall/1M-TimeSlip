@@ -73,12 +73,22 @@ function fit() {
   // 게임 화면(1280×820)은 그대로. 왼쪽 그래프 탭(바깥 22px) 자리가 없을 때만 그만큼 작게
   const st = $('#stage'), W = window.innerWidth, H = window.innerHeight;
   if (st.dataset.scenario === 'S1') {
+    if ($('#scr-game').classList.contains('on')) {
+      // 게임 화면: 창 크기에 꽉 차게. 배율은 1280×820이 들어가는 만큼, 남는 방향은 화면 자체를 넓혀서 배경·창이 채움
+      const scale = Math.min(W / 1280, H / 820, 2);
+      st.style.width = W / scale + 'px'; st.style.height = H / scale + 'px';
+      st.style.transformOrigin = 'top left'; st.style.transform = `scale(${scale})`; st.style.margin = '0';
+      if (st._fitK !== scale) { st._fitK = scale; requestAnimationFrame(() => { if (G && $('#scr-game').classList.contains('on')) renderGraph(); }); }
+      return;
+    }
     const scale = Math.min(W / 1280, H / 820, 1);
+    st.style.width = ''; st.style.height = '';
     st.style.transformOrigin = 'top left';
     st.style.transform = `scale(${scale})`;
     st.style.margin = `${(H - 820 * scale) / 2}px 0 0 ${(W - 1280 * scale) / 2}px`;
     return;
   }
+  st.style.width = ''; st.style.height = '';
   const k = Math.min(W / (1280 + GTAB_OUT), H / 820);
   st.style.transformOrigin = 'top left';                                   // 화면이 1280보다 좁아도 가운데에 오고 잘리지 않게
   st.style.margin = `0 0 0 ${Math.max(GTAB_OUT * k, (W - 1280 * k) / 2)}px`;   // 가능하면 가운데, 모자라면 탭 자리만큼만 오른쪽으로
@@ -363,7 +373,7 @@ function renderGTabs() {
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
   const g = $('#g-graph'), scr = $('#scr-game');
-  box.style.top = (g.getBoundingClientRect().top - scr.getBoundingClientRect().top) / (scr.getBoundingClientRect().height / 820) + 8 + 'px';
+  box.style.top = (g.getBoundingClientRect().top - scr.getBoundingClientRect().top) / (scr.getBoundingClientRect().height / (scr.offsetHeight || 820)) + 8 + 'px';
 }
 function graphHead(html) { const h = $('#g-graph .graph-head'); if (h.dataset.m !== graphMode + idxName()) { h.innerHTML = html; h.dataset.m = graphMode + idxName(); } }
 function graphTicks(X, X0, X1, VH, span) {
@@ -1114,7 +1124,7 @@ const GUIDE = [
   ['#g-mix', '현재 주식 구성', ["주식차트를 고르면 아래 칸이 '현재 주식 구성'으로 바뀌어요."], 'stkmix'],
   ['#g-news', '오늘의 뉴스', ['그 시절 실제로 나온 뉴스와 공시예요.', '어느 해인지는 게임이 끝나야 알려줘요.', '돋보기 아이콘을 누르면 뉴스 본문을 볼 수 있어요.']],
   ['#g-feed', '주변의 이야기', ['친구들이 하는 이야기예요.', '믿을지 말지는 내가 정해요.']],
-  ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요. 카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
+  ['#dock-cards', '자산', ['카드를 누르면 사고팔 수 있어요.', '카드를 열어 둔 동안에는 시간이 멈춰요.', '매년 1월에는 올해 돈 계획을 세우고, 큰 하락이나 큰 사건이 오면 게임이 잠깐 멈춰요.']],
   [null, '잠깐, 멈춤!', ['시장이 크게 떨어지거나 큰 사건이 생기면 게임이 저절로 멈춰요.', '그대로 / 일부 팔기 / 전부 팔기 / 더 사기 중 하나를 고르고, 이유를 적어요.', '이때 한 선택은 10년 뒤 내 투자자 유형과 결정적 순간을 정하는 데 중요하게 쓰여요.']],
 ];
 // 8단계(멈춤) 안내 그림: 실제 멈춤 창의 머리줄과 네 버튼을 작게 보여줌
@@ -1178,16 +1188,16 @@ let guideK = 0;
 function openGuide() { guideK = 0; userStop = false; syncTimeUI(); $('#g-timeline').classList.remove('stopped'); const c = $('#coach'); c.classList.add('still'); c.hidden = false; drawGuide(); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('still'))); }
 function drawGuide() {
   const [sel, t, body] = GUIDE[guideK];
-  const stage = $('#stage').getBoundingClientRect(), k = stage.width / 1280;
+  const stEl = $('#stage'), stage = stEl.getBoundingClientRect(), SW = stEl.offsetWidth || 1280, SH = stEl.offsetHeight || 820, k = stage.width / SW;
   const box = $('#coach-box'), ar = $('#coach-arrow'), hole = $('#coach-hole');
   let x, y, w, h, below = true, bx, by;
   if (sel) {
     const r = $(sel).getBoundingClientRect();
     x = (r.left - stage.left) / k; y = (r.top - stage.top) / k; w = r.width / k; h = r.height / k;
-    below = y + h + 200 < 820;
-    bx = Math.min(Math.max(x + 19, 20), 1280 - 510); by = below ? y + h + 24 : y - 200;
+    below = y + h + 200 < SH;
+    bx = Math.min(Math.max(x + 19, 20), SW - 510); by = below ? y + h + 24 : y - 200;
     if (sel === '#gtabs') { below = null; bx = x + w + 24; by = y + h - 190; }   // 왼쪽 탭: 안내 창은 탭 오른쪽 아래(위쪽 그래프가 보이게)
-  } else { x = 640; y = 410; w = 0; h = 0; bx = (1280 - 560) / 2; by = 230; }   // 가리킬 곳 없는 단계: 화면 가운데
+  } else { x = 640; y = 410; w = 0; h = 0; bx = (SW - 560) / 2; by = (SH - 360) / 2; }   // 가리킬 곳 없는 단계: 화면 가운데
   hole.classList.toggle('none', !sel);
   box.classList.toggle('hl', !sel);   // 가운데 단계(멈춤): 안내 창에 노란 테두리
   Object.assign(hole.style, { left: x - 6 + 'px', top: y - 6 + 'px', width: w + 12 + 'px', height: h + 12 + 'px' });
@@ -1209,7 +1219,11 @@ function drawGuide() {
     <div class="cb-f">${GUIDE.map((_, j) => `<i class="${j <= guideK ? 'on' : ''}"></i>`).join('')}${btns.replace('<button class="cb-next"', prevBtn + '<button class="cb-next"')}</div>`;
   const pv = $('#cg-prev'); if (pv) pv.onclick = () => { guideK--; drawGuide(); };
   if (below === false) ar.style.top = by + box.offsetHeight + 'px';
-  if (!sel) box.style.top = (820 - box.offsetHeight) / 2 + 'px';
+  if (below === null) {   // 왼쪽 탭 단계: 안내 창이 화면 위로 잘리지 않게 안으로 밀어 넣고, 화살표는 탭 높이에 맞춤
+    const bh = box.offsetHeight; let ty = Math.min(Math.max(by, 12), SH - bh - 12); box.style.top = ty + 'px';
+    const ay = Math.min(Math.max(y + h / 2 - 10, ty + 14), ty + bh - 34); ar.style.top = ay + 'px';
+  }
+  if (!sel) box.style.top = (SH - box.offsetHeight) / 2 + 'px';
   const sk = $('#cg-skip'); if (sk) sk.onclick = () => { if (guideK < GUIDE.length - 1) { guideK = GUIDE.length - 1; drawGuide(); } else endGuide(); };   // 건너뛰기 = 마지막 단계(잠깐, 멈춤!)로. 마지막 단계에서는 바로 시작
   const mn = $('#cg-main'); if (mn) mn.onclick = () => { guideDemo(null); $('#coach').hidden = true; store.set('guided', 1); running = false; clearTimeout(timer); show('scr-title'); };
   $('#cg-next').onclick = () => {
