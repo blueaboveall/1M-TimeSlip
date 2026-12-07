@@ -34,7 +34,6 @@ function openS1ResultWindow(save) {
   }
 }
 
-let s1NavigationAudio;
 let s1TypingAudio;
 let s1TypingIndex = 0;
 let s1LastTyped = -Infinity;
@@ -57,10 +56,31 @@ function installS1Sound() {
   }, { capture: true });
 }
 
+// 마우스 클릭음 "철컥": 눌리는 '철' + 약간 뒤 되돌아오는 '컥'. 짧은 잡음 두 번 + 낮은 울림 (직접 합성)
+let s1NoiseBuf;
+function s1Tick(ctx, { t = 0, f, q = 1, dur = .03, vol = .1 }) {
+  s1NoiseBuf ??= (() => { const b = ctx.createBuffer(1, ctx.sampleRate * .1, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+  const at = ctx.currentTime + t, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = s1NoiseBuf; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.0008, at + dur);
+  src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(at); src.stop(at + dur + .01);
+}
+function s1ClickSynth(ctx) {
+  s1Tick(ctx, { f: 3200, q: .9, dur: .018, vol: .55 });                       // 철: 밝고 날카로운 첫 소리
+  s1Note(ctx, { f: 170, to: 70, t: 0, dur: .05, vol: .16, attack: .002 });   //     버튼이 눌리는 낮은 울림
+  s1Tick(ctx, { t: .042, f: 1500, q: 1.3, dur: .03, vol: .38 });             // 컥: 조금 낮고 둔한 두 번째 소리
+  s1Note(ctx, { f: 120, to: 60, t: .042, dur: .04, vol: .09, attack: .002 });
+}
+// 클릭음: img/s1/click.mp3 가 있으면 그 파일을, 없으면 위의 합성음을 씀 (파일만 넣으면 바로 바뀜)
+let s1ClickPool, s1ClickIdx = 0, s1ClickFile = 'unknown';
 function playS1Click() {
-  s1NavigationAudio ??= new Audio('img/s1/navigation-mechanical-click.wav');
-  s1NavigationAudio.volume = .50;
-  playS1Audio(s1NavigationAudio);
+  if (s1ClickFile === 'unknown') {
+    s1ClickPool = Array.from({ length: 4 }, () => { const a = new Audio('img/s1/click.mp3'); a.volume = .5; a.preload = 'auto'; return a; });
+    s1ClickPool[0].addEventListener('error', () => { s1ClickFile = 'none'; });
+    s1ClickPool[0].addEventListener('canplaythrough', () => { s1ClickFile = 'ok'; }, { once: true });
+  }
+  if (s1ClickFile === 'ok') { playS1Audio(s1ClickPool[s1ClickIdx]); s1ClickIdx = (s1ClickIdx + 1) % s1ClickPool.length; return; }
+  const c = s1Ctx(); if (c) s1ClickSynth(c);
 }
 
 function playS1PaperSound(opening) {
