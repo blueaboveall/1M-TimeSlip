@@ -47,11 +47,13 @@ function playS1Audio(audio) {
 }
 
 function installS1Sound() {
+  s1InitClick();
   $('#stage').addEventListener('click', event => {
     if (G?.sc !== 'S1' || $('#stage').dataset.scenario !== 'S1') return;
     const control = event.target.closest('button:not(:disabled),a[href],[role="button"],input[type="checkbox"]');
     if (!control || control.closest('[aria-disabled="true"]')) return;
     if (control.matches('#news-open,#pm-art,#a-x')) return;
+    if (event.detail === 0) return;   // 키보드(Enter·Space)로 누른 건 소리 없음. 마우스·터치로 누른 클릭만
     playS1Click();
   }, { capture: true });
 }
@@ -73,12 +75,17 @@ function s1ClickSynth(ctx) {
 }
 // 클릭음: img/s1/click.mp3 가 있으면 그 파일을, 없으면 위의 합성음을 씀 (파일만 넣으면 바로 바뀜)
 let s1ClickPool, s1ClickIdx = 0, s1ClickFile = 'unknown';
+function s1InitClick() {   // 사이트가 열릴 때 미리 불러 둠 (첫 클릭부터 파일 소리가 나게)
+  if (s1ClickFile !== 'unknown') return;
+  s1ClickFile = 'loading';
+  s1ClickPool = Array.from({ length: 4 }, () => { const a = new Audio('img/s1/click.mp3'); a.volume = .5; a.preload = 'auto'; return a; });
+  s1ClickPool[0].addEventListener('error', () => { s1ClickFile = 'none'; });
+  s1ClickPool[0].addEventListener('canplaythrough', () => { s1ClickFile = 'ok'; }, { once: true });
+}
+let s1ClicksOn = false;   // 첫 '올해 돈 계획'을 닫은 뒤부터 켜짐 (온보딩 가이드·첫 계획 창에서는 소리 없음)
 function playS1Click() {
-  if (s1ClickFile === 'unknown') {
-    s1ClickPool = Array.from({ length: 4 }, () => { const a = new Audio('img/s1/click.mp3'); a.volume = .5; a.preload = 'auto'; return a; });
-    s1ClickPool[0].addEventListener('error', () => { s1ClickFile = 'none'; });
-    s1ClickPool[0].addEventListener('canplaythrough', () => { s1ClickFile = 'ok'; }, { once: true });
-  }
+  if (!s1ClicksOn) return;
+  s1InitClick();
   if (s1ClickFile === 'ok') { playS1Audio(s1ClickPool[s1ClickIdx]); s1ClickIdx = (s1ClickIdx + 1) % s1ClickPool.length; return; }
   const c = s1Ctx(); if (c) s1ClickSynth(c);
 }
@@ -285,7 +292,7 @@ function drawS1YearPlan(game, draft, surplus) {
   $('#plan-ok').onclick = () => {
     const first = game.step.mi === 0;
     game.applyPlan(draft); closeSmall();
-    if (first) playS1Startup();   // 첫 '올해 돈 계획'을 닫고 윈도우 화면이 처음 보일 때 한 번
+    if (first) { s1ClicksOn = true; playS1Startup(); }   // 첫 '올해 돈 계획'을 닫고 윈도우 화면이 처음 보일 때 한 번
   };
   sync();
 }

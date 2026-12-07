@@ -157,7 +157,7 @@ function restoreGame(sv, resultWindow = false) {
     G = g;
     if (sv.done) { finish(false, !resultWindow); return true; }
     feedItems = u.feedItems || []; newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
-    guideOnly = false;
+    guideOnly = false; s1ClicksOn = G.i > 0;   // 이어 하기: 이미 첫 계획을 지난 판이면 클릭음 켬
     $('#drawer').hidden = true; $('#dock-cards').hidden = false;
     ['#ov-pause', '#ov-menu', '#ov-small', '#ov-quit'].forEach(x => $(x).hidden = true);
     show('scr-game');
@@ -171,7 +171,7 @@ function restoreGame(sv, resultWindow = false) {
 
 let guideOnly = false;
 function startGame(forceGuide) {
-  clearSave();
+  clearSave(); s1ClicksOn = false;
   guideOnly = !!forceGuide;
   const sc = forcedSc || (opt.sc === 'random' ? OPEN_SC[Math.floor(Math.random() * OPEN_SC.length)] : opt.sc);   // 한 판 더는 forcedSc
   forcedSc = null;
