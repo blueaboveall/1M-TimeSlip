@@ -967,7 +967,7 @@ function openMature() {
   const g = G, tot = g.pendingMaturity.reduce((a, p) => a + p.amt + p.interest, 0), pr = g.pendingMaturity.reduce((a, p) => a + p.amt, 0);
   if (g.sc === 'S1' && !guideOnly) {
     showS1Maturity('예금 만기!', `원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}
-지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
+지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요.<br>다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
       '<button type="button" class="s1-ok" id="mt-cash">현금으로 받기</button><button type="button" class="s1-ok" id="mt-renew">다시 1년 예금 ▶</button>');
   } else smallModal(`<div class="sm-h"><b>예금 만기!</b><span>${g.label()}</span></div><div class="sm-b">
     <div class="sm-sum">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</div>
