@@ -1026,7 +1026,7 @@ function yearMixHTML(y) {
   }).join('');
   const g = yearAssetGain(y), keys = YE_ORDER.filter(n => n in g);
   const gains = keys.map(n => `<span class="ye-g"><i style="background:${MIX_COLOR[n]}"></i>${n === '빚투·레버리지' ? '빚투' : n} <em class="${g[n] >= 0 ? 'up' : 'down'}">${g[n] >= 0 ? '+' : '−'}${won(Math.abs(g[n]))}</em></span>`).join('');
-  return `<div class="ye-mix"><div class="ye-mh"><b>올해 내 돈은 어디에 있었나</b><span>넣은 비율이 어떻게 바뀌었는지, 어디서 벌고 잃었는지 보여줘요</span></div>${rows}
+  return `<div class="ye-mix"><div class="ye-mh"><b>올해 내 돈은 어디에 있었나</b></div>${rows}
     <div class="ye-gains"><b>올해 자산별 손익</b>${gains || '<span class="dw-info">현금으로만 가지고 있었어요</span>'}</div></div>`;
 }
 function yearNews(y) {             // 그해 1~12월 실제 뉴스 (근거표), 최대 6개
@@ -1058,7 +1058,7 @@ function openYearEndS1(y, r, win) {
         <fieldset class="s1-plan-total"><legend>물가와 비교</legend><strong>${win ? '물가를 이겼어요' : '물가에 졌어요'}</strong></fieldset>
       </div>
       <section class="review-assets">
-        <header><h4>올해 내 돈은 어디에 있었나</h4><small>넣은 비율이 어떻게 바뀌었는지, 어디서 벌고 잃었는지 보여줘요</small></header>
+        <header><h4>올해 내 돈은 어디에 있었나</h4></header>
         ${rows}
         <div class="review-gains"><b>올해 자산별 손익</b>${gains}</div>
       </section>
