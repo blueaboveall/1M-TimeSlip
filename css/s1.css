@@ -224,23 +224,26 @@
   & :is(.s1-plan-total,.s1-plan-transfer) legend { padding: 0 4px; color: #144a9a; }
   & .s1-plan-total strong { display: block; padding: 5px 8px; background: #fff; border: 1px solid #aca899; font-size: 17px; }
   & .s1-plan-total:last-child strong { background: #fff6d0; }
-  & .s1-plan-transfer { background: #e8e5d6; padding: 12px; }
+  & .s1-plan-transfer { background: #e8e5d6; padding: 12px 10px; }
   & .s1-plan-transfer legend { font-weight: bold; }
-  & .s1-plan-transfer > p { margin: 0 0 10px; }
-  & .s1-plan-allocations { margin-top: 16px; }
-  & .s1-plan-allocations section + section { padding-left: 12px; border-left: 1px dotted #9e9a89; }
-  & .s1-plan-allocations h4 { margin: 0 0 6px; font-size: 12px; }
-  & .s1-plan-allocations p { margin: 7px 0; }
+  & .s1-plan-transfer > p { margin: 0 12px 8px; }
+  & .s1-plan-allocations { gap: 0; margin-top: 2px; }
+  & .s1-plan-allocations section { min-width: 0; padding: 0 12px; border-left: 1px solid transparent; }
+  & .s1-plan-allocations section + section { border-left-color: #b6b2a0; box-shadow: inset 1px 0 #fff; }
+  & .s1-plan-allocations h4 { margin: 0 0 8px; color: #144a9a; font-size: 12px; }
+  & .s1-plan-allocations p { margin: 6px 0 0; }
   & .s1-plan-allocations strong { font-size: 14px; }
   & :is(.s1-plan-controls,.s1-plan-footer) { display: flex; align-items: center; gap: 5px; }
-  & .s1-plan-controls label { white-space: nowrap; }
-  & :is(.s1-plan-controls input,.s1-plan-controls output) {
-    padding: 3px; text-align: center; font: inherit; background: #fff;
+  & .s1-plan-controls { min-height: 24px; }
+  & .s1-plan-controls label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  & :is(.s1-plan-controls input,.s1-plan-controls > output) {
+    height: 23px; padding: 0 3px; text-align: center; font: inherit; background: #fff;
     border: 2px solid; border-color: #808080 #fff #fff #808080;
     box-shadow: inset 1px 1px #404040, inset -1px -1px #d4d0c8;
   }
-  & .s1-plan-controls input { box-sizing: content-box; width: 52px; font: 13.3333px Arial, sans-serif; }
-  & #small-box.s1-year-plan .s1-plan-controls button { height: 23px; }
+  & .s1-plan-controls input { width: 60px; font: 13.3333px Arial, sans-serif; }
+  & .s1-plan-controls > output { display: grid; min-width: 60px; place-items: center; }
+  & #small-box.s1-year-plan .s1-plan-controls button { width: 25px; height: 23px; padding: 0; }
   & #small-box.s1-year-plan button {
     border: 1px solid #003c74; border-radius: 3px; background: var(--xp-button);
     box-shadow: inset 1px 1px #fff, inset -1px -1px #d2d0c8; font: inherit; color: #111;
