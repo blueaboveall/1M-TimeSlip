@@ -73,8 +73,8 @@ function fit() {
   // 게임 화면(1280×820)은 그대로. 왼쪽 그래프 탭(바깥 22px) 자리가 없을 때만 그만큼 작게
   const st = $('#stage'), W = window.innerWidth, H = window.innerHeight;
   if (st.dataset.scenario === 'S1') {
-    if ($('#scr-game').classList.contains('on')) {
-      // 게임 화면: 창 크기에 꽉 차게. 배율은 1280×820이 들어가는 만큼, 남는 방향은 화면 자체를 넓혀서 배경·창이 채움
+    if (document.querySelector('#scr-game.on, #scr-result.on, #scr-principle.on')) {
+      // S1 게임·결과·원칙 화면: 창 크기에 꽉 차게. 배율은 1280×820이 들어가는 만큼, 남는 방향은 화면 자체를 넓혀서 배경·창이 채움
       const scale = Math.min(W / 1280, H / 820, 2);
       st.style.width = W / scale + 'px'; st.style.height = H / scale + 'px';
       st.style.transformOrigin = 'top left'; st.style.transform = `scale(${scale})`; st.style.margin = '0';
@@ -233,12 +233,16 @@ function step(first) {
   render();
   const st = G.step;
   if (G.pendingMaturity.length) queue.push(openMature);
+  const xpMaturity = t => G.sc === 'S1' && !guideOnly && /^[^\n]+ 만기!/.test(t);
+  for (const notice of G.notices.filter(xpMaturity)) {
+    queue.push(() => openS1MaturityNotice(notice));
+  }
   if (st.first && st.mi % 12 === 0) queue.push(st.mi ? openYearEnd : openPlan);   // 2년차부터: 작년 결산 → 올해 돈 계획
   if (st.pause) {   // 하락 멈춤: 그 주의 실제 하락 보도가 있으면 그 뉴스를, 없으면 '최고점보다 −X%'
     const dn = st.pause.kind === 'drop' && news.find(e => e.drop);
     h.news = dn ? dn.text : pauseHeadline(st.pause); queue.push(() => openPause(st.pause));
   }
-  G.notices.forEach(t => toast(t));   // 창(결산·계획·멈춤)이 있으면 다 닫은 뒤에 뜸
+  G.notices.filter(t => !xpMaturity(t)).forEach(toast);   // 창(결산·계획·멈춤)이 있으면 다 닫은 뒤에 뜸
   if (!first) nextInQueue();
 }
 function pauseHeadline(p) {
@@ -609,7 +613,12 @@ function drawDrawer() {
       let info = `1주 ${won(p)} · 보유 ${fmt(h.n)}주`;
       if (mg) info += h.loan ? `<br>빌린 돈 ${won(h.loan)} · 담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}% · 이자 연 ${g.marginRate().toFixed(2)}%` : ` · 이자 연 ${g.marginRate().toFixed(2)}%`;
       else if (h.n) info += buy ? ` · 평균단가 ${won(h.cost / h.n)}` : `<br>평균단가 ${won(h.cost / h.n)} · 지금 팔면 ${pctTxt(p / (h.cost / h.n) - 1)}`;
-      c1 += `<div class="dw-info">${info}</div>`;
+      const stockSale = g.sc === 'S1' && !guideOnly && d.host === '#drawer' && !mg && !buy;
+      if (stockSale) {
+        const rows = info.split('<br>').map(line => '<div>' + line.split(' · ').map((part, i) =>
+          `<span>${i ? '/ ' : ''}${part}</span>`).join(' ') + '</div>');
+        c1 += `<div class="dw-info s1-stock-sale-info">${rows.join('')}</div>`;
+      } else c1 += `<div class="dw-info">${info}</div>`;
       c2 = qtyCol('몇 주?', '주');
       if (mg && buy) c2 += `<div class="dw-info">내 돈 ${won(d.qty * p * g.marginOwn)} · 빌리는 돈 ${won(d.qty * p * (1 - g.marginOwn))}</div>`;
       else if (d.qty) c2 += `<div class="dw-info">${won(d.qty * p)}${buy || d.prod === MARGIN_ETF ? '' : ' (거래세 0.3% 빠짐)'}</div>`;
@@ -940,9 +949,27 @@ function hideTip() { const tip = $('#art-tip'); if (tip) tip.hidden = true; }
 /* ---------- 만기 · 올해 돈 계획 ---------- */
 function smallModal(html) { $('#small-box').className = 'sm'; $('#small-box').innerHTML = html; $('#ov-small').hidden = false; }
 function closeSmall() { $('#ov-small').hidden = true; render(); doneModal(); }
+function showS1Maturity(title, body, actions) {
+  smallModal(`<div class="s1-tt"><b>${esc(title)}</b></div>
+    <div class="s1-tb">${body}</div><div class="s1-ta">${actions}</div>`);
+  const box = $('#small-box');
+  box.className = 'toast s1-maturity';
+  box.querySelector('button').focus();
+  playS1Alert();
+}
+function openS1MaturityNotice(notice) {
+  const end = notice.indexOf('!');
+  showS1Maturity(notice.slice(0, end + 1), esc(notice.slice(end + 2)),
+    '<button type="button" class="s1-ok" id="mt-confirm">확인</button>');
+  $('#mt-confirm').onclick = closeSmall;
+}
 function openMature() {
   const g = G, tot = g.pendingMaturity.reduce((a, p) => a + p.amt + p.interest, 0), pr = g.pendingMaturity.reduce((a, p) => a + p.amt, 0);
-  smallModal(`<div class="sm-h"><b>예금 만기!</b><span>${g.label()}</span></div><div class="sm-b">
+  if (g.sc === 'S1' && !guideOnly) {
+    showS1Maturity('예금 만기!', `원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}
+지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
+      '<button type="button" class="s1-ok" id="mt-cash">현금으로 받기</button><button type="button" class="s1-ok" id="mt-renew">다시 1년 예금 ▶</button>');
+  } else smallModal(`<div class="sm-h"><b>예금 만기!</b><span>${g.label()}</span></div><div class="sm-b">
     <div class="sm-sum">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</div>
     <div>지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</div>
     <div class="sm-acts"><button id="mt-cash">현금으로 받기</button><button class="dark" id="mt-renew">다시 1년 예금 ▶</button></div></div>`);
