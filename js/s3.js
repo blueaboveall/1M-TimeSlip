@@ -348,7 +348,6 @@ function s3PlanHTML(g, y, sur, d, cash, cashPct, back) {
       </dl>
       <section class="s3-reflection-card s3-plan-transfer">
         <h4>매달 자동이체</h4>
-        <p class="s3-reflection-note">${g.step.mi === 0 ? '이번 달은 지금 가진 돈에서, 다음 달부터는 월급이 들어오면 저절로 옮겨요.' : '올해 12달 동안 월급이 들어오면 저절로 옮겨요.'}</p>
         <div class="s3-plan-allocations">
           <section><h5>적금</h5>${num('sav', '적금')}<p>매달 <strong>${won(d.sav)}</strong></p><p class="s3-reflection-note">1년 적금에 매달 이만큼 넣어요. 연 ${g.month.sav}%</p></section>
           <section><h5>인덱스 펀드</h5>${num('fund', '인덱스 펀드')}<p>매달 <strong>${won(d.fund)}</strong></p><p class="s3-reflection-note">월급이 들어오는 날 코스피200 인덱스 펀드를 사요.</p></section>

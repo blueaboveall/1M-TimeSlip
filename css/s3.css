@@ -249,7 +249,8 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 #s3-year-review .s3-review-metrics dd{min-height:0;padding:0;background:transparent}
 #s3-year-review .s3-review-metrics dd[data-copy="purchasing"]{font-size:14px;background:transparent}
 .s3-annual-dialog .s3-review-gain-box{margin:0}
-#s3-year-review .s3-reflection-card,.s3-plan-transfer{display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;gap:12px;padding:14px 16px}
+#s3-year-review .s3-reflection-card,.s3-plan-transfer{display:grid;gap:12px;padding:14px 16px}
+#s3-year-review .s3-reflection-card{grid-template-rows:auto minmax(min-content,1fr) auto}
 #s3-year-review .s3-review-mixes{align-content:center;gap:8px;margin:0}
 #s3-year-review .s3-review-gains{margin:0}
 .s3-annual-dialog .s3-reflection-footer{align-content:center;justify-content:space-between;gap:8px;padding:13px var(--annual-padding);border-top:1px solid var(--annual-line);background:var(--annual-subtle)}
@@ -260,8 +261,8 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 .s3-annual-dialog button.s3-primary:hover{background:#196ab6}
 .s3-annual-dialog :is(button,input):focus-visible{outline:2px solid var(--annual-accent);outline-offset:2px}
 #s3-money-plan>form{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
-#s3-money-plan .s3-plan-transfer>.s3-reflection-note{margin-top:4px}
-#s3-money-plan .s3-plan-allocations{margin:0;gap:16px;align-content:center}
+#s3-money-plan{height:auto}
+#s3-money-plan .s3-plan-allocations{margin:0;gap:16px}
 #s3-money-plan .s3-plan-allocations section{min-width:0;display:block}
 #s3-money-plan .s3-plan-allocations section+section{border-left:1px solid var(--annual-line);padding-left:12px}
 #s3-money-plan .s3-plan-allocations h5{margin:0 0 10px;font-size:14px;line-height:20px;font-weight:600}
@@ -286,6 +287,10 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 @media(max-width:620px){
   .s3-review-metrics{grid-template-columns:1fr}
   .s3-reflection-body{padding:12px}
+}
+@media(min-width:460px) and (max-width:620px){
+  #s3-money-plan .s3-plan-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #s3-money-plan .s3-plan-allocations{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #s3-market-pause .s3-pause-header{padding:min(20px,var(--pause-padding)) var(--pause-padding) 8px;border:0;background:transparent}
 #s3-market-pause .s3-pause-header h2{font-size:20px;line-height:28px;font-weight:600}
