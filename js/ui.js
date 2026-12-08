@@ -88,6 +88,12 @@ function fit() {
     st.style.margin = `${(H - 820 * scale) / 2}px 0 0 ${(W - 1280 * scale) / 2}px`;
     return;
   }
+  if (st.dataset.scenario === 'S3') {   // S3: 창 크기에 꽉 차게 (HTML과 같은 규칙)
+    st.style.width = W + 'px'; st.style.height = H + 'px'; st.style.transform = 'none'; st.style.margin = '0';
+    s3Fit(W, H);
+    if (st._fitW !== W + 'x' + H) { st._fitW = W + 'x' + H; requestAnimationFrame(() => { if (G && $('#scr-game').classList.contains('on')) renderGraph(); }); }
+    return;
+  }
   st.style.width = ''; st.style.height = '';
   const k = Math.min(W / (1280 + GTAB_OUT), H / 820);
   st.style.transformOrigin = 'top left';                                   // 화면이 1280보다 좁아도 가운데에 오고 잘리지 않게
@@ -95,9 +101,12 @@ function fit() {
   st.style.transform = `scale(${k})`;
 }
 function show(id) {
-  const themed = !guideOnly && G?.sc === 'S1' && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id);
-  if (themed) $('#stage').dataset.scenario = 'S1';
+  const themedSc = !guideOnly && G && (G.sc === 'S1' || G.sc === 'S3') && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id) ? G.sc : null;
+  if (themedSc) $('#stage').dataset.scenario = themedSc;
   else delete $('#stage').dataset.scenario;
+  if (id === 'scr-game') { if (themedSc === 'S3') s3Mount(); else s3Unmount(); }
+  ['scr-result', 'scr-principle', 'scr-check'].forEach(x => $('#' + x).classList.toggle('s3-end-page', themedSc === 'S3'));
+  $('#result').className = themedSc === 'S3' ? 's3-end-content' : 'result'; $('#check').className = themedSc === 'S3' ? 's3-end-content' : 'result'; $('#principle').className = themedSc === 'S3' ? 's3-end-content' : 'principle';
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   fit();
 }
@@ -203,6 +212,7 @@ function loop() {                    // 멈춘 동안은 시간이 쌓이지 않
   drawFill();
 }
 function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조금씩 차오름
+  if (s3On()) return s3Progress();
   const st = G.step, f = $('#tl-fill'); if (!f) return;
   const part = Math.min(1, elapsed / SPEED[G.mode]);
   const inMonth = st.nw ? (st.w - 1 + part) / st.nw : part;
@@ -212,7 +222,7 @@ function drawFill() {               // 지금 칸이 한 단계(3초) 동안 조
 function cardOpen() { return !!(drawer && drawer.host === '#drawer') || !$('#ov-article').hidden; }   // 기사 창도 '시간 멈춤'으로 보임
 function syncTimeUI() {
   const st = userStop || cardOpen();
-  $('#btn-time').textContent = st ? '▶' : 'Ⅱ';
+  if (s3On()) s3Clock(st); else $('#btn-time').textContent = st ? '▶' : 'Ⅱ';
   $('#btn-time').classList.toggle('on', st);
   $('#tl-now').classList.toggle('stop', st);
 }
@@ -279,6 +289,7 @@ function feedHTML(items) {
   const L = items.slice().reverse(), sc = G.sc;
   if (sc === 'S1' && !guideOnly) return s1FeedRows(items);
   if (sc === 'S1') return `<div class="pc-log">${L.map(e => `<div class="pc-l"><span class="pc-s">[${PC_SRC[e.kind] || '쪽지'}]</span> <span class="pc-w">${esc(friendName(e.by))}&gt;</span> ${esc(e.text)}</div>`).join('')}<div class="pc-l pc-cur">_</div></div>`;
+  if (sc === 'S3' && !guideOnly) return s3RenderFeed(items);
   if (sc === 'S3') return `<div class="kt">${L.map(e => `<div class="kt-m"><span class="kt-a">${friendEmoji(e.by)}</span><div class="kt-c"><div class="kt-n">${esc(friendName(e.by))}</div><div class="kt-r"><div class="kt-b">${esc(e.text)}</div><span class="kt-t">${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)}</span></div></div></div>`).join('')}</div>`;
   return items.map(bubble).join('');
 }
@@ -292,6 +303,7 @@ function newsLine(e) {
 // 오늘의 뉴스 칸(높이 고정)에 글이 넘칠 때만 글자를 한 단계씩 줄여 스크롤 없이 다 보이게
 const NEWS_FIT = [[20, 14, 10, 6], [18, 13, 8, 5], [17, 12.5, 7, 4], [16, 12, 6, 3], [15, 11.5, 5, 2]];   // 헤드라인 · 아래 줄 · 칸 간격 · 줄 간격(px)
 function fitNews() {
+  if (s3On()) return;
   const box = $('#g-news'), more = $('#news-more');
   let k = 0;
   const apply = i => { const [h, l, g, lg] = NEWS_FIT[i]; box.style.setProperty('--nh', h + 'px'); box.style.setProperty('--nl', l + 'px'); box.style.setProperty('--ng', g + 'px'); box.style.setProperty('--nlg', lg + 'px'); };
@@ -304,9 +316,12 @@ function render() {
   const st = G.step, m = G.month, v = G.values();
   G.history[G.history.length - 1].total = v.total;
   const yr = Math.floor(st.mi / 12);
-  $$('#tl-cells span').forEach((c, k) => { c.className = k < yr ? 'done' : k === yr ? 'now' : ''; c.innerHTML = k === yr ? '<i id="tl-fill"></i>' : ''; });
-  drawFill();
-  $('#tl-now').textContent = G.label();
+  if (s3On()) s3RenderTime();
+  else {
+    $$('#tl-cells span').forEach((c, k) => { c.className = k < yr ? 'done' : k === yr ? 'now' : ''; c.innerHTML = k === yr ? '<i id="tl-fill"></i>' : ''; });
+    drawFill();
+    $('#tl-now').textContent = G.label();
+  }
   $('#m-total').textContent = won(v.total);
   $('#m-cash').textContent = won(v.cash);
   $('#m-sal').textContent = st.mi === 0 ? '다음 달부터' : '+' + won(m.salary);
@@ -317,10 +332,15 @@ function render() {
   $('#m-pl-l').textContent = st.w ? '지난주 투자 손익' : '지난달 투자 손익';
   $('#m-pl').textContent = (pl >= 0 ? '+' : '−') + won(Math.abs(pl));
   $('#m-pl').className = pl > 0 ? 'up' : pl < 0 ? 'down' : '';
+  if (s3On()) s3RenderTop();
   $('#news-open').hidden = !(newsMain && newsMain.body); $('#news-open').onclick = () => openArticle(newsMain);
+  if (s3On()) s3RenderNews(newsMain, newsMore, newsSide);
+  else {
   $('#news-main').innerHTML = newsMain ? esc(newsMain.text) : '<span class="mut" style="font-size:15px">아직 큰 소식이 없어요</span>';
   $('#news-more').innerHTML = newsMore.map(newsLine).join('') + newsSide.map(newsLine).join('');
-  if (G.sc === 'S1' && !guideOnly) renderS1NewsText(newsMain);
+  }
+  if (s3On()) { }
+  else if (G.sc === 'S1' && !guideOnly) renderS1NewsText(newsMain);
   else fitNews();
   // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
   const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
@@ -328,6 +348,7 @@ function render() {
     feedSig = sig;
     fd.className = 'feed-list sc-' + G.sc;
     fd.innerHTML = feedItems.length ? feedHTML(feedItems) : '<div class="empty">조용한 하루예요.</div>';
+    if (s3On()) fd.className = '';
     fd.scrollTop = G.sc === 'S2' ? 0 : fd.scrollHeight;
   }
   renderMix(); renderGraph(); renderDock();
@@ -350,6 +371,7 @@ function renderMixS1() {
   $('#mixlg').innerHTML = items.map(o => `<span><i style="background:${o.c}"></i>${o.n} ${Math.round(o.v / tot * 100)}%</span>`).join('');
 }
 function renderMix() {
+  if (s3On()) return s3RenderMix();
   if (G.sc === 'S1') return renderMixS1();
   const title = $('#g-mix strong');
   if (typeof graphMode !== 'undefined' && graphMode === 'stk') {   // 주식차트를 켜 둔 동안: 가진 주식(빚투로 산 것 포함)을 종목별 평가액 비율로
@@ -374,6 +396,7 @@ const STOCK_COL = ['#1f2328', '#2a5bd7', '#d33', '#2f9e44', '#8a5a00'];
 function idxName() { return G.step && G.step.ym < '2005-11' ? '종합주가지수' : '코스피'; }   // 이름 바뀐 날 2005-11-01
 function renderGTabs() {
   const box = $('#gtabs'); if (!box) return;
+  if (s3On()) return s3RenderTabs();
   const nm = { me: '내 자산', idx: idxName(), stk: G.sc === 'S1' ? '주식 차트' : '주식차트', gold: '금' };
   box.innerHTML = GMODES.map(m => `<button data-gm="${m}" class="${m === graphMode ? 'on' : ''}">${nm[m]}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { graphMode = b.dataset.gm; renderGTabs(); renderGraph(); renderMix(); });
@@ -452,6 +475,7 @@ function s1SkinGraph(svg, VW, VH) {
   svg.innerHTML = '<rect x="0" y="0" width="' + VW + '" height="' + VH + '" fill="#fbfcfd" stroke="#aca899"/>' + t;
 }
 function renderGraph() {
+  if (s3On()) { renderGTabs(); s3Graph(); return; }
   renderGraph0();
   if (G.sc === 'S1') { const svg = $('#graph'); s1SkinGraph(svg, svg.clientWidth || 800, svg.clientHeight || 215); }
 }
@@ -501,7 +525,8 @@ function renderGraph0() {
 function pctTxt(p) { return (p >= 0 ? '▲' : '▼') + Math.abs(p * 100).toFixed(1) + '%'; }
 function renderDock() {
   const s = G.s, v = G.values(), m = G.month, pv = G.i > 0 ? G.steps[G.i - 1] : null;
-  const card = (k, val, sub, cls = '') => `<button class="acard" data-a="${k}"><b>${k}</b><span class="v">${val}</span><span class="s ${cls}">${sub}</span></button>`;
+  const S3 = s3On();
+  const card = (k, val, sub, cls = '') => S3 ? s3Folder(k, val.replace(/^.* \/ (₩)/, '$1'), sub.replace('인덱스 펀드 · ETF', '인덱스 펀드 / ETF')) : `<button class="acard" data-a="${k}"><b>${k}</b><span class="v">${val}</span><span class="s ${cls}">${sub}</span></button>`;
   const held = G.stockNames.filter(n => s.stocks[n].n);
   let stockSub = `종목 ${G.stockNames.filter(n => G.px(n)).length}개`, stockCls = '';
   if (held.length && pv) {
@@ -515,12 +540,12 @@ function renderDock() {
     card('예금', won(v.dep), `연 ${m.dep}%`),
     card('적금', won(v.sav), sav ? `매달 ${won(sav)}` : `연 ${m.sav}%`),
     card('채권', won(v.bond), `나라채 3년 연 ${m.bond.gov3}%`),
-    card('금', `${fmt(s.gold.g)}g / ${won(v.gold)}`, `1g ${won(G.goldPx)}`),
+    card('금', `${fmt(s.gold.g)}g / ${won(v.gold)}`, S3 ? `${fmt(s.gold.g)}g | 1g ${won(G.goldPx)}` : `1g ${won(G.goldPx)}`),
     card('주식', `${fmt(nStock)}주 / ${won(v.stock)}`, stockSub, stockCls),
     card('지수 투자', won(v.fund + v.etf + v.lev), G.etfPx ? '인덱스 펀드 · ETF' : '인덱스 펀드'),
     card('빚투', won(v.margin), loan ? `빌린 돈 ${won(loan)}` : `이자 연 ${G.marginRate().toFixed(2)}%`),
   ].join('');
-  $$('#dock-cards .acard').forEach(b => b.onclick = () => openDrawer(b.dataset.a));
+  $$('#dock-cards .acard, #dock-cards .fold').forEach(b => b.onclick = () => openDrawer(b.dataset.a));
 }
 
 /* ---------- 서랍 ---------- */
@@ -656,6 +681,11 @@ function drawDrawer() {
   if (d.host !== '#drawer') row = '';   // 멈춤 창 안: 아래 줄(가진 것·⚠ 안내) 없이
   const tabs = TABS[A].map((t, k) => `<button data-tab="${k}" class="${k === d.tab ? 'on' : ''}">${t}</button>`).join('');
   const inPause = d.host !== '#drawer';
+  if (s3On()) {
+    const w = /<span class="warn">([\s\S]*?)<\/span>/.exec(row);
+    $(d.host).innerHTML = s3TradeHTML(d, { tabs: TABS[A], span: d.span, c1, c2, why: whyCol(), act, row: row.replace(/<span class="warn">[\s\S]*?<\/span>/g, ''), warn: w ? w[1] : '' });
+    bindDrawer($(d.host)); return;
+  }
   if (g.sc === 'S1' && !guideOnly && !inPause) {
     const house = $(d.host);
     house.dataset.s1Asset = A;
@@ -750,7 +780,8 @@ function drawPause() {
   const forcedHere = g.forced.some(f => f.i === g.i);
   const head = nmain[0] || newsMain;
   const S = g.s, stocksHeld = g.stockNames.some(n => S.stocks[n].n), idxHeld = S.fund.units > 0 || S.etf.n > 0, risky = stocksHeld || g.marginNames.some(n => S.margin[n].n) || S.fund.units > 0 || S.etf.n || S.lev.n;
-  $('#pause-box').innerHTML = `
+  if (s3On()) { $('#pause-box').className = 's3-box'; $('#pause-box').innerHTML = s3PauseHTML(c, { mode: pauseGraphMode(p), kind: p.kind, head, nmain, nside, feed, gain, base, cash: S.cash, rule: principle ? principleLine(2).slice(2) : '', forced: forcedHere, canSome: stocksHeld || idxHeld, canAll: !!risky }); }
+  else $('#pause-box').innerHTML = `
     <div class="pm-h"><b>잠깐, 멈춤!</b><span>${g.label()}</span></div>
     <div class="pm-b">
       <div class="pm-lead">${c.lead}</div>
@@ -823,7 +854,7 @@ function pauseAct(a) {
   c.decision = a; c.reason = -1; c.err = false;
   drawPause();
   if (a === 'some' || a === 'buy') {
-    $('#pextra').innerHTML = '<div class="drawer" id="pdrawer"></div>';
+    $('#pextra').innerHTML = s3On() ? '<div id="pdrawer"></div>' : '<div class="drawer" id="pdrawer"></div>';
     const S = G.s, first = a === 'some' && !G.stockNames.some(n => S.stocks[n].n) ? '지수 투자' : '주식';   // 일부 팔기는 가진 쪽부터
     openDrawer(first, a === 'some' ? 1 : 0, '#pdrawer', ok => { if (ok) closePause(); else { c.decision = null; drawPause(); } }, a === 'some' ? '일부 팔기' : '더 사기', ['주식', '지수 투자']);
   }
@@ -844,12 +875,13 @@ function drawConfirm() {
     ? `<div class="cf-t">아무것도 팔거나 사지 않고 그대로 가요.</div>`
     : `<div class="cf-t">가진 주식, 빚투, 지수 투자를 지금 가격에 모두 팔아요.</div>
        <div class="dw-lab" style="margin-top:4px">팔 것</div><div class="dw-info">${list.map((t, k) => `<span style="white-space:nowrap">${esc(t)}${k < list.length - 1 ? ' /' : ''}</span>`).join(' ')}</div>`;
-  $('#pextra').innerHTML = `<div class="drawer">
+  if (s3On()) $('#pextra').innerHTML = s3ConfirmHTML(c, { hold, list, R });
+  else $('#pextra').innerHTML = `<div class="drawer">
     <div class="dw-top"><b>${hold ? '그대로 두기' : '전부 팔기'}</b></div>
     <div class="dw-body cf"><div class="dw-c ${hold ? "" : "top"}">${what}</div>
     <div class="dw-c"><div class="dw-lab">왜?${c.err ? '<span class="err">이유를 고르거나 메모를 적어 주세요.</span>' : ''}</div><div class="why"><button class="b" data-w="-1">◀</button><span class="r ${c.reason < 0 ? 'none' : ''} ${c.reason >= 0 && R[c.reason].length > 11 ? 'long' : ''}">${c.reason < 0 ? '선택하기' : R[c.reason]}</span><button class="b" data-w="1">▶</button></div><input class="memo" id="p-memo" maxlength="40" placeholder="한 줄 메모 (선택)" value="${esc(c.memo)}"></div></div>
     <button class="go wide" id="p-ok">${hold ? '그대로 ▶' : '전부 팔기 ▶'}</button></div>`;
-  if (!hold) {   // 팔 것이 많아 칸을 넘치면 목록 글자를 한 단계씩 줄임 (창 크기는 고정)
+  if (!hold && !s3On()) {   // 팔 것이 많아 칸을 넘치면 목록 글자를 한 단계씩 줄임 (창 크기는 고정)
     const box = $('#pextra > .drawer'), info = $('#pextra .dw-info');
     for (const [f, lh] of [[12, 1.5], [11.5, 1.4], [11, 1.35], [10.5, 1.3], [10, 1.25]]) {
       info.style.fontSize = f + 'px'; info.style.lineHeight = lh;
@@ -857,6 +889,7 @@ function drawConfirm() {
     }
   }
   $$('#pextra [data-w]').forEach(b => b.onclick = () => { const k = +b.dataset.w; c.reason = (c.reason + 1 + k + 6) % 6 - 1; c.err = false; drawConfirm(); });
+  if (s3On()) $('#pause-box').classList.add('s3-box');
   $('#p-memo').oninput = e => { c.memo = e.target.value; if (c.err && c.memo.trim()) { c.err = false; const er = $('#pextra .dw-lab .err'); if (er) er.remove(); } };
   $('#p-ok').onclick = () => {
     if (!whyOk(c.reason, c.memo)) { c.err = true; drawConfirm(); return; }
@@ -903,6 +936,7 @@ function openArticle(ev) {
   else if (sc === 'S2') A.innerHTML = `<button class="a-x" id="a-x">✕</button>
     <div class="a-top"><b>${PAPER.S2}</b><span>뉴스 홈 &gt; 경제 &gt; 증권</span></div>
     <h2 class="a-h">${head}</h2><div class="a-meta">입력 ${when}</div>${fig}<div class="a-body">${body}</div>`;
+  else if (s3On()) { A.className = 's3-box'; A.innerHTML = s3ArticleHTML(ev, when, H, mode, span); s3BindTerms(A); }
   else A.innerHTML = `<div class="a-phone">
     <div class="a-status"><span class="a-clock" id="a-clock">${phoneClock()}</span><span class="a-island"></span><span class="a-ico"><i class="sig"></i><i class="bat"></i></span></div>
     <div class="a-bar"><button class="a-back" id="a-x" title="닫기" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${PAPER.S3}</b><span class="a-more">⋯</span></div>
@@ -969,6 +1003,10 @@ function openMature() {
     showS1Maturity('예금 만기!', `원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}
 지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요.<br>다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
       '<button type="button" class="s1-ok" id="mt-cash">현금으로 받기</button><button type="button" class="s1-ok" id="mt-renew">다시 1년 예금 ▶</button>');
+  } else if (s3On()) {
+    $('#small-box').className = 's3-box';
+    $('#small-box').innerHTML = `<div class="s3-reflection-window s3-annual-dialog" open style="height:auto;width:min(560px,calc(100vw - 32px));grid-template-rows:auto auto auto"><header class="s3-pause-header"><h2>예금 만기!</h2><span>${g.label()}</span></header><div class="s3-reflection-body" style="display:grid;gap:10px"><h3 style="font-size:16px">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</h3><p style="margin:0;color:#565656">지금 1년 정기예금 금리는 연 ${g.month.dep}%예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</p></div><footer class="s3-reflection-footer"><button type="button" id="mt-cash">현금으로 받기</button><button type="button" class="s3-primary" id="mt-renew">다시 1년 예금</button></footer></div>`;
+    $('#ov-small').hidden = false;
   } else smallModal(`<div class="sm-h"><b>예금 만기!</b><span>${g.label()}</span></div><div class="sm-b">
     <div class="sm-sum">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</div>
     <div>지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</div>
@@ -989,6 +1027,8 @@ function openPlan() {
     const cash = sur - planDraft.sav - planDraft.fund, cashPct = Math.round(cash / sur * 100);
     const step = k => `<div class="stepper"><button class="b" data-pk="${k}" data-d="-10000">−</button><label class="manbox"><input class="man" data-pi="${k}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${planDraft[k] / 10000}"><span class="u">만원</span></label><button class="b" data-pk="${k}" data-d="10000">+</button></div>`;
     const y = Math.floor(g.step.mi / 12) + 1;
+    if (s3On()) { $('#small-box').className = 's3-box'; $('#small-box').innerHTML = s3PlanHTML(g, y, sur, planDraft, cash, cashPct, g.step.mi >= 12 ? Math.floor(g.step.mi / 12) : 0); }
+    else {
     $('#small-box').className = 'pm plan';
     $('#small-box').innerHTML = `
       <div class="pm-h dark-h"><b>올해 돈 계획</b><span>${y}년차 1월</span></div>
@@ -1010,7 +1050,7 @@ function openPlan() {
           </div>
         </div>
         <div class="plan-foot">${g.step.mi >= 12 ? `<button class="back-l" id="plan-back">◀ ${Math.floor(g.step.mi / 12)}년차 결산</button>` : ''}<button class="go-dark" id="plan-ok">이대로 1년 ▶</button></div>
-      </div>`;
+      </div>`; }
     const set = (k, v) => { const o = k === 'sav' ? 'fund' : 'sav'; planDraft[k] = Math.min(Math.max(0, Math.round(v / 10000) * 10000), cap - planDraft[o]); draw(); };
     $$('#small-box [data-pk]').forEach(b => b.onclick = () => set(b.dataset.pk, planDraft[b.dataset.pk] + +b.dataset.d));
     $$('#small-box [data-pi]').forEach(i => { i.oninput = () => { i.value = i.value.replace(/[^0-9]/g, ''); }; i.onchange = () => set(i.dataset.pi, (+i.value || 0) * 10000); i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; });   // 숫자만
@@ -1097,6 +1137,11 @@ function openYearEndS1(y, r, win) {
 function openYearEnd() {
   const y = Math.floor(G.step.mi / 12), r = yearSummary(y), win = r.rate >= r.infl;
   if (G.sc === 'S1' && !guideOnly) return openYearEndS1(y, r, win);
+  if (s3On()) {
+    $('#small-box').className = 's3-box';
+    $('#small-box').innerHTML = s3YearHTML(y, r, win, YE_ORDER, yearAssetGain(y), k => G.mixMonthly[(y - 1) * 12 + k]);
+    $('#ov-small').hidden = false; $('#ye-next').onclick = () => openPlan(); return;
+  }
   $('#small-box').className = 'pm plan ye';
   $('#small-box').innerHTML = `
     <div class="pm-h dark-h"><b>${y}년차 결산</b><span>${y}년차 12월 말</span></div>
@@ -1130,15 +1175,17 @@ function nextToast() {
     el.querySelector('.s1-tb').textContent = t;
     const done = () => { clearTimeout(toastTimer); nextToast(); };
     el.querySelector('.s1-tx').onclick = done; el.querySelector('.s1-ok').onclick = done;
-  } else el.textContent = t;
+  } else if (s3On()) { el.className = 'toast s3-toast'; el.innerHTML = '<div class="s3-ti"><b>N</b>알림</div><div class="s3-tb"></div>'; el.querySelector('.s3-tb').textContent = t; }
+  else { el.className = 'toast'; el.textContent = t; }
   toastTimer = setTimeout(nextToast, 3200);
 }
 
 /* ---------- 메뉴 (B5) ---------- */
 function bindGame() {
-  bindS1Presentation();
+  if (!s3On()) bindS1Presentation();
   $('#btn-time').onclick = toggleTime;
-  $('#btn-time').textContent = 'Ⅱ'; $('#btn-time').classList.remove('on'); $('#tl-now').classList.remove('stop');
+  if (s3On()) s3Clock(false); else $('#btn-time').textContent = 'Ⅱ';
+  $('#btn-time').classList.remove('on'); $('#tl-now').classList.remove('stop');
   $('#btn-menu').onclick = () => { $('#ov-menu').hidden = false; $$('#menu-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === G.mode)); };
   $('#menu-resume').onclick = () => { $('#ov-menu').hidden = true; };
   segBind('#menu-mode', v => { G.mode = v; opt.mode = v; });

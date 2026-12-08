@@ -375,6 +375,20 @@ function openPrinciple(R) {
     const save = principle; principle = pDraft;
     const lines = [principleLine(1), principleLine(2), principleLine(3)]; principle = save;
     const m = R.moment;
+    const s3 = R.g.sc === 'S3' && !guideOnly;
+    const radios = (arr, key, nm) => arr.map((t, k) => `<label><input type="radio" name="${nm}" value="${k}" data-k="${key}" ${pDraft[key] === k ? 'checked' : ''}>${t}</label>`).join('');
+    if (s3) {
+      const pastQ1 = esc(R.topReason || '주식을 사지 않음');
+      $('#principle').innerHTML = `
+      <p class="s3-page-caption">원칙 정하기</p>
+      <header class="bar"><h1 id="s3-principle-title" tabindex="-1">다음 판, 나는 이렇게 할래</h1><span class="chip">${chip}</span></header>
+      <section class="card q"><span class="no" aria-hidden="true">1</span><div><h2>주식은 무엇을 보고 살까?</h2><p class="past">지난 판의 나 | 산 이유 1위 "${pastQ1}"</p></div><div class="opts"><fieldset class="s3-rule-options"><legend>매수 기준</legend><div>${radios(P_Q1, 'q1', 'purchase')}</div></fieldset></div></section>
+      <section class="card q"><span class="no" aria-hidden="true">2</span><div><h2>가진 주식이 떨어지면?</h2><p class="past">지난 판의 나 | ${m ? esc(m.text.split(',')[0]) + '일 때 "' + m.name + '"' : '하락 멈춤 기록 없음'}</p></div><div class="opts"><fieldset class="s3-rule-options"><legend>얼마나</legend><div>${radios(P_LV, 'lv', 'level')}</div></fieldset><fieldset class="s3-rule-options"><legend>그러면</legend><div>${radios(P_ACT_BTN, 'act', 'drop')}</div></fieldset></div></section>
+      <section class="card q"><span class="no" aria-hidden="true">3</span><div><h2>빚투는?</h2><p class="past">지난 판의 나 | 가장 많이 빌린 돈 ${won(R.maxLoan)}</p></div><div class="opts"><fieldset class="s3-rule-options"><legend>빚투 기준</legend><div>${radios(P_Q3, 'q3', 'debt')}</div></fieldset></div></section>
+      <section class="card mine"><h2>나의 원칙</h2><div class="s3-rule-finish"><div class="s3-rule-fields"><ol class="s3-principle-lines" aria-live="polite">${lines.map(l => `<li>${esc(l.slice(2))}</li>`).join('')}</ol><input id="p-memo" maxlength="60" placeholder="한 줄 더 쓰고 싶으면 (선택)" aria-label="한 줄 더 쓰고 싶으면 (선택)" autocomplete="off" value="${esc(pDraft.memo || '')}"></div>
+        <div class="r-acts"><button type="button" id="p-back">◀ 결과</button><button type="button" class="dark" id="p-start">이 원칙으로 시작 ▶</button></div></div></section>`;
+      $$('#principle input[type=radio]').forEach(b => b.onchange = () => { pDraft[b.dataset.k] = +b.value; draw(); });
+    } else
     $('#principle').innerHTML = `
       ${R.g.sc === 'S1' ? '<div class="s1-window-caption">원칙 정하기</div>' : ''}
       <div class="bar"><h1>다음 판, 나는 이렇게 할래</h1><span class="chip">${chip}</span></div>
@@ -385,7 +399,7 @@ function openPrinciple(R) {
       <div class="mine"><h3>나의 원칙</h3><div class="list">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
         <div class="acts"><button id="p-back">◀ 결과</button><button class="dark" id="p-start">이 원칙으로 시작 ▶</button></div>
         <input id="p-memo" maxlength="60" placeholder="한 줄 더 쓰고 싶으면 (선택)" value="${esc(pDraft.memo || '')}"></div>`;
-    $$('#principle .opts button').forEach(b => b.onclick = () => { pDraft[b.dataset.k] = +b.dataset.v; draw(); });
+    if (!s3) $$('#principle .opts button').forEach(b => b.onclick = () => { pDraft[b.dataset.k] = +b.dataset.v; draw(); });
     $('#p-memo').oninput = e => { pDraft.memo = e.target.value; };
     $('#p-back').onclick = () => show('scr-result');
     $('#p-start').onclick = () => { principle = pDraft; opt.mode = 'fast'; forcedSc = R.nextSc; startGame(false); };
