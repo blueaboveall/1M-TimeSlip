@@ -243,10 +243,61 @@ async function savePNG(R) {
   const J = P ? (R.judge || (R.judge = judgePrinciple(R.g))) : null;
   const PH = P ? 92 + J.rows.length * 62 + 20 : 0;   // 원칙 상자 높이 = 제목 + 줄마다 (원칙 + 근거) (+ 아래 여백)
   const TOP = 44;   // 맨 위 가운데 '100만원 타임슬립' 줄만큼 아래로 내림
-  const W = 1080, H = (R.moment ? 1340 : 1180) + PH, c = document.createElement('canvas'); c.width = W; c.height = H + TOP;
+  const xp = R.g.sc === 'S1';
+  const W = 1080, H = (R.moment ? 1340 : 1180) + PH, c = document.createElement('canvas');
+  c.width = W + (xp ? 120 : 0);
+  c.height = H + TOP + (xp ? 116 : 0);
   const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px 'Noto Sans KR', sans-serif`;
-  x.fillStyle = '#dfe8f3'; x.fillRect(0, 0, W, H + TOP);
-  const box = (bx, by, bw, bh, fill = '#fff') => { x.fillStyle = '#1f2328'; x.fillRect(bx + 6, by + 6, bw, bh); x.fillStyle = fill; x.fillRect(bx, by, bw, bh); x.lineWidth = 4; x.strokeStyle = '#1f2328'; x.strokeRect(bx, by, bw, bh); };
+  if (xp) {
+    const wallpaper = new Image();
+    wallpaper.src = 'img/s1/wallpaper.jpg';
+    x.fillStyle = '#4077be';
+    x.fillRect(0, 0, c.width, c.height);
+    try {
+      await wallpaper.decode();
+      const scale = Math.max(c.width / wallpaper.width, c.height / wallpaper.height);
+      const w = wallpaper.width * scale, h = wallpaper.height * scale;
+      x.drawImage(wallpaper, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    } catch (e) {} // Keep a blue desktop if the wallpaper cannot load.
+    x.save();
+    x.shadowColor = 'rgba(0,0,0,.36)';
+    x.shadowOffsetX = 4;
+    x.shadowOffsetY = 5;
+    x.shadowBlur = 6;
+    x.fillStyle = '#0055d9';
+    x.beginPath();
+    x.roundRect(58, 42, W + 4, H + TOP + 38, 7);
+    x.fill();
+    x.restore();
+    const luna = x.createLinearGradient(0, 44, 0, 76);
+    [[0,'#68a5ff'],[.1,'#247aff'],[.3,'#0057f0'],[.78,'#0759d8'],[1,'#00338d']]
+      .forEach(([stop, color]) => luna.addColorStop(stop, color));
+    x.fillStyle = luna;
+    x.beginPath();
+    x.roundRect(60, 44, W, 32, [5, 5, 0, 0]);
+    x.fill();
+    x.font = 'bold 15px Tahoma, "Noto Sans KR", sans-serif';
+    x.fillStyle = '#fff';
+    x.fillText('나의 10년 보고서', 70, 63);
+    x.translate(60, 76);
+  }
+  x.fillStyle = xp ? '#ece9d8' : '#dfe8f3';
+  x.fillRect(0, 0, W, H + TOP);
+  const box = (bx, by, bw, bh, fill = '#fff') => {
+    if (xp) {
+      x.fillStyle = fill === '#fff6cc' ? '#fff2bf' : fill === '#fff' ? '#f8f7ef' : fill;
+      x.fillRect(bx, by, bw, bh);
+      x.lineWidth = 1;
+      x.strokeStyle = '#aca899';
+      x.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
+      x.strokeStyle = '#fffdf4';
+      x.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+      return;
+    }
+    x.fillStyle = '#1f2328'; x.fillRect(bx + 6, by + 6, bw, bh);
+    x.fillStyle = fill; x.fillRect(bx, by, bw, bh);
+    x.lineWidth = 4; x.strokeStyle = '#1f2328'; x.strokeRect(bx, by, bw, bh);
+  };
   const txt = (t, tx, ty, f, col = '#1f2328', al = 'left') => { x.font = f; x.fillStyle = col; x.textAlign = al; x.fillText(t, tx, ty); };
   const wrap = (t, tx, ty, maxW, lh, f) => { x.font = f; x.fillStyle = '#1f2328'; x.textAlign = 'left'; let line = ''; for (const ch of t) { if (x.measureText(line + ch).width > maxW) { x.fillText(line, tx, ty); ty += lh; line = ch; } else line += ch; } x.fillText(line, tx, ty); return ty; };
   // 맨 위 가운데: 게임 이름 / 그 아래 왼쪽: 보고서 제목 + (상자 밖) 몇 년이었는지
@@ -275,7 +326,7 @@ async function savePNG(R) {
     y += PH;
   }
   // 같은 10년, 다른 선택 (물가 반영)
-  const gh = H - y - 60; box(60, y, 960, gh);
+  const gh = H - y - 60; box(60, y, 960, gh, xp ? '#fcfcf9' : '#fff');
   txt('같은 10년, 다른 선택', 90, y + 50, F(900, 26));
   txt('같은 돈을 매달 넣었을 때 | 1년차 1월 돈 가치로 계산', 90, y + 84, F(400, 18), '#4b535d');
   const col = { 나: '#1f2328', '예금만': '#1565c0', '지수 투자만': '#c58a00', '현금만': '#8a94a0' }, keys = Object.keys(R.sims);
