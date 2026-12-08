@@ -92,12 +92,21 @@ function s3Unmount() {
 function s3Composer() {
   const f = $('#story-composer'), inp = $('#story-input'), btn = $('#story-send'); if (!f) return;
   const sync = () => { const t = inp.textContent.trim(); inp.dataset.empty = t ? 'false' : 'true'; btn.disabled = !t; };
-  inp.addEventListener('input', sync);
+  let lastKey = -Infinity;
+  inp.addEventListener('input', e => {
+    sync();
+    const now = performance.now();
+    if (e.isTrusted && e.inputType?.startsWith('insert') && now - lastKey >= 58) {
+      lastKey = now;
+      s3Sound.play('type');
+    }
+  });
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
   f.addEventListener('submit', e => {
     e.preventDefault(); const t = inp.textContent.trim(); if (!t) return;
     const fd = $('#feed'), d = document.createElement('div'); d.className = 'story-outgoing'; d.textContent = t; fd.appendChild(d);
     inp.textContent = ''; sync(); fd.scrollTop = fd.scrollHeight;
+    s3Sound.play('sent');
   });
 }
 // 창 크기에 맞춤: 1280×820이 들어가는 만큼만 줄이고, 남는 쪽은 바탕화면이 채움
@@ -108,7 +117,7 @@ function s3Fit(W, H) {
   const full = H / k, clamped = full > 1100;   // 세로가 너무 길면 창 묶음은 1100에서 멈추고 가운데로, 작업 표시줄 위 여백은 10px
   st.style.width = W / k + 'px'; st.style.height = Math.min(full, 1100) + 'px';
   st.style.setProperty('--s3-bottom-space', (clamped ? 10 : Math.max(58, 56 / k)) + 'px');
-  const bd = $('#s3-market-pause'); if (bd) bd.style.setProperty('--pause-scale', Math.min(1, (H - 24) / 606.4, (W - 24) / 1006));
+  $('#stage').style.setProperty('--s3-dialog-scale', gameStageScale(W, H));
 }
 
 /* ---------- 그리기 ---------- */
@@ -249,7 +258,7 @@ function s3PauseHTML(c, o) {
   const gain = o.gain, base = o.base, sign = gain > 0 ? '+' : gain < 0 ? '−' : '';
   const lines = o.nmain.filter(e => e !== o.head).map(e => `<p>${esc(e.text)}</p>`).join('') + o.nside.map(e => `<p><b>${e.type === 'alert' ? '경보' : '공시'}</b> ${esc(e.text)}</p>`).join('');
   const act = (k, t, dis, title) => `<button type="button" data-pa="${k}" aria-pressed="${c.decision === k}" ${dis ? 'disabled' : ''} ${title ? `title="${title}"` : ''}>${t}</button>`;
-  return `<div id="s3-market-pause" open>
+  return `<div id="s3-market-pause" role="dialog" aria-modal="true" aria-labelledby="s3-pause-title" open>
   <header class="s3-pause-header"><h2 id="s3-pause-title">잠깐, 멈춤!</h2><time>${G.label()}</time></header>
   <section class="s3-pause-body">
     <h3 id="s3-pause-lead" class="s3-pause-lead">${c.lead.replace(/<span class="inv">[−+]?([^<]*)<\/span>/, '$1')}</h3>
@@ -289,7 +298,7 @@ function s3Skin(h) {
     .replace(/<button data-prod="([^"]*)" class="(on)?"/g, (m, k, on) => `<button type="button" data-prod="${k}" aria-pressed="${!!on}"`)
     .replace(/<div class="dw-info( s1-stock-sale-info)?">([\s\S]*?)<\/div>/g, '<p class="s3-stock-info">$2</p>')
     .replace(/class="pbox"/g, 'class="s3-stock-product"')
-    .replace(/(<input class="amt"[^>]*>)/g, '<div class="s3-stock-quantity money">$1</div>')
+    .replace(/class="amt"/g, 'class="s3-stock-amount"')
     .replace(/<div class="adds">/g, '<div class="s3-stock-amount-shortcuts">')
     .replace(/<div class="stepper">/g, '<div class="s3-stock-quantity">').replace(/<span class="u">/g, '<span class="s3-stock-unit">')
     .replace(/<div class="why">/g, '<div class="s3-stock-reason-picker">').replace(/<span class="r [^"]*">([^<]*)<\/span>/g, '<output id="s3-stock-reason">$1</output>')
