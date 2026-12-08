@@ -248,7 +248,7 @@ function drawS1YearPlan(game, draft, surplus) {
         ${total('남는 돈 (매달)', won(surplus))}
       </div>
       <fieldset class="s1-plan-transfer"><legend>매달 자동이체</legend>
-        <p>${year === 1 ? '이번 달은 지금 가진 돈에서, 다음 달부터는 월급이 들어오면 저절로 옮겨요' : '올해 12달 동안 월급이 들어오면 저절로 옮겨요.'}</p>
+        ${year === 1 ? '<p>이번 달은 지금 가진 돈에서, 다음 달부터는 월급이 들어오면 저절로 옮겨요</p>' : ''}
         <div class="s1-plan-allocations">
           ${allocation('sav','적금','지금 1년 적금 하나를 만들어서 12달 동안 매달 이만큼 넣어요. 연 '+game.month.sav+'%')}
           ${allocation('fund','인덱스 펀드','매달 월급이 들어온 날 그 가격으로 코스피200 인덱스 펀드를 사요.')}
