@@ -983,3 +983,13 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   & .s1-grain { width: 100%; height: 100%; }
 }
 #stage[data-scenario="S1"] .dw-info .nb { display: inline-block; }
+
+/* S1 maturity windows share the XP notification controls. */
+#stage[data-scenario="S1"] #small-box.s1-maturity {
+  position: relative; inset: auto; transform: none; white-space: normal;
+  & .s1-ta { gap: 8px; flex-wrap: wrap; }
+}
+#stage[data-scenario="S1"] #drawer .s1-stock-sale-info {
+  line-height: 1.45;
+  & span { display: inline-block; white-space: nowrap; }
+}
