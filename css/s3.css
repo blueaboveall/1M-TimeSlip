@@ -657,5 +657,7 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 /* 금액 입력칸 바로 아래에 +1만 … 버튼이 붙도록 (칸이 늘어나 버튼이 아래로 밀리던 문제) */
 .s3-stock-group>.s3-stock-quantity{flex:none;align-self:stretch;height:auto;min-height:0;align-content:start}
 #s3-stock-order .s3-stock-amount-shortcuts button{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding-top:0;padding-bottom:0}
+#toast.s3-toast,.s3-toast .s3-tb{word-break:keep-all;overflow-wrap:break-word}
+#toast.s3-toast,.s3-toast .s3-tb{text-align:left}
 
 }
