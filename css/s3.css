@@ -153,7 +153,9 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 .s3-stock-estimate{font-weight:600;color:var(--trade-text)}
 .s3-stock-group[hidden]{display:none}
 .s3-stock-group.span-two{grid-column:span 2}
-#s3-stock-order .s3-stock-amount{width:min(100%,222px);height:30px;text-align:left;font-variant-numeric:tabular-nums}
+.s3-stock-quantity.money{grid-template-columns:minmax(0,222px);justify-content:stretch}
+.s3-stock-quantity.money :is([data-stock-qty],.s3-stock-unit){display:none}
+.s3-stock-quantity.money #dw-qty{text-align:left}
 .s3-stock-amount-shortcuts:not([hidden]){display:flex;gap:4px;flex-wrap:wrap}
 #s3-stock-order .s3-stock-amount-shortcuts button{height:28px;white-space:nowrap}
 .s3-stock-product{padding:6px 9px;border-radius:4px;background:#f0f2f5;color:#252525}
@@ -161,8 +163,8 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 #s3-market-pause{
   --pause-surface:#f9f9f9;--pause-line:#e5e5e5;--pause-muted:#565656;
   --pause-accent:#005fb8;--pause-accent-hover:#196ab9;--pause-accent-pressed:#347bc1;
-  --pause-padding:24px;--pause-gap:12px;
-  box-sizing:border-box;width:1006px;height:606.4px;max-width:none;max-height:none;zoom:var(--s3-dialog-scale,1);
+  --pause-padding:24px;--pause-width:1006px;--pause-gap:12px;
+  box-sizing:border-box;width:var(--pause-width);height:606.4px;max-width:none;max-height:none;zoom:var(--pause-scale,1);
   padding:0;border:1px solid #c7c7c7;border-radius:8px;background:var(--pause-surface);color:#202020;
   font:14px/20px "Segoe UI Variable","Segoe UI","Malgun Gothic",sans-serif;
   box-shadow:0 24px 64px #0003,0 6px 16px #0002;overflow:clip;
@@ -247,8 +249,7 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 #s3-year-review .s3-review-metrics dd{min-height:0;padding:0;background:transparent}
 #s3-year-review .s3-review-metrics dd[data-copy="purchasing"]{font-size:14px;background:transparent}
 .s3-annual-dialog .s3-review-gain-box{margin:0}
-#s3-year-review .s3-reflection-card,.s3-plan-transfer{display:grid;gap:12px;padding:14px 16px}
-#s3-year-review .s3-reflection-card{grid-template-rows:auto minmax(min-content,1fr) auto}
+#s3-year-review .s3-reflection-card,.s3-plan-transfer{display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;gap:12px;padding:14px 16px}
 #s3-year-review .s3-review-mixes{align-content:center;gap:8px;margin:0}
 #s3-year-review .s3-review-gains{margin:0}
 .s3-annual-dialog .s3-reflection-footer{align-content:center;justify-content:space-between;gap:8px;padding:13px var(--annual-padding);border-top:1px solid var(--annual-line);background:var(--annual-subtle)}
@@ -259,8 +260,8 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 .s3-annual-dialog button.s3-primary:hover{background:#196ab6}
 .s3-annual-dialog :is(button,input):focus-visible{outline:2px solid var(--annual-accent);outline-offset:2px}
 #s3-money-plan>form{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
-#s3-money-plan{height:auto}
-#s3-money-plan .s3-plan-allocations{margin:0;gap:16px}
+#s3-money-plan .s3-plan-transfer>.s3-reflection-note{margin-top:4px}
+#s3-money-plan .s3-plan-allocations{margin:0;gap:16px;align-content:center}
 #s3-money-plan .s3-plan-allocations section{min-width:0;display:block}
 #s3-money-plan .s3-plan-allocations section+section{border-left:1px solid var(--annual-line);padding-left:12px}
 #s3-money-plan .s3-plan-allocations h5{margin:0 0 10px;font-size:14px;line-height:20px;font-weight:600}
@@ -286,10 +287,6 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
   .s3-review-metrics{grid-template-columns:1fr}
   .s3-reflection-body{padding:12px}
 }
-@media(min-width:460px) and (max-width:620px){
-  #s3-money-plan .s3-plan-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #s3-money-plan .s3-plan-allocations{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 #s3-market-pause .s3-pause-header{padding:min(20px,var(--pause-padding)) var(--pause-padding) 8px;border:0;background:transparent}
 #s3-market-pause .s3-pause-header h2{font-size:20px;line-height:28px;font-weight:600}
 #s3-market-pause .s3-pause-header time{color:var(--pause-muted);font-size:12px;line-height:16px;text-align:right}
@@ -306,7 +303,7 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 #s3-pause-feed.s3-pause-message{width:fit-content;max-width:100%;box-sizing:border-box;margin:6px 0 0;padding:7px 9px;border:1px solid #e3e8ee;border-radius:2px 8px 8px 8px;background:#f0f3f7;color:#26364a;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .s3-pause-chart svg{display:block;width:100%;height:84px;margin-top:2px}
 @media(max-width:620px){
-  #s3-market-pause{--pause-padding:14px;--pause-gap:8px}
+  #s3-market-pause{--pause-width:820px;--pause-padding:14px;--pause-gap:8px}
   .s3-pause-grid{grid-template-columns:minmax(0,61fr) minmax(0,39fr)}
   .s3-pause-chart svg{height:66px}
   #s3-pause-feed.s3-pause-message{padding:6px 8px;line-height:18px}
@@ -328,7 +325,7 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 .s3-pause-extra #s3-stock-order #dw-go{position:static;justify-self:end;align-self:start;margin-top:59px}
 .s3-pause-extra :is(.s3-stock-fields,.s3-pause-confirm){display:grid;box-sizing:border-box;min-height:136px;grid-template-columns:minmax(0,34fr) minmax(0,28fr) minmax(0,38fr) 96px;gap:8px;padding:12px 16px 8px;background:#fff}
 .s3-pause-extra .s3-stock-group+.s3-stock-group{padding-left:8px}
-.s3-pause-extra .s3-stock-quantity{grid-template-columns:28px 44px 28px auto auto;gap:4px}
+.s3-pause-extra .s3-stock-quantity:not(.money){grid-template-columns:28px 44px 28px auto auto;gap:4px}
 .s3-pause-extra #s3-stock-order [data-stock-qty="max"]{white-space:nowrap;padding-inline:4px}
 .s3-pause-extra :is(.s3-stock-reason-picker,#dw-memo){max-width:none}
 .s3-pause-confirm p{grid-column:span 2;margin:0}
@@ -357,9 +354,9 @@ word-break:normal;overflow-wrap:normal;font-variant-numeric:normal;
 .s3-pause-hint{margin:0;color:var(--pause-muted);font-size:12px;line-height:16px}
 .s3-pause-news-card header{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:4px}
 .s3-pause-news-card header h4{margin:0}
-#s3-market-pause #pm-art{display:grid;place-items:center;width:32px;height:32px;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;cursor:pointer}
-#s3-market-pause #pm-art:hover{background:#f3f3f3}
-#s3-market-pause #pm-art:active{background:#ebebeb}
+#s3-pause-article:not([hidden]){display:grid;place-items:center;width:32px;height:32px;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;cursor:pointer}
+#s3-pause-article:hover{background:#f3f3f3}
+#s3-pause-article:active{background:#ebebeb}
 .s3-pause-news-lines:not(:empty){margin-top:6px;padding-top:5px;border-top:1px solid var(--pause-line);color:var(--pause-muted);font-size:12px;line-height:16px}
 .s3-pause-news-lines b{color:#005a9e}
 #s3-pause-gain-rate{display:block;margin-top:4px;font-size:12px;line-height:16px;color:var(--pause-muted)}
@@ -607,6 +604,7 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 #s3-stock-message .k{margin-right:6px;font-weight:600}
 #s3-stock-message .sum-go{height:auto;border:0;background:none;color:#005a9e;padding:0 6px;font-size:12px}
 #s3-stock-message .info,#s3-stock-message .sum{color:#595959;font-size:12px}
+#dw-amt{text-align:left;font-variant-numeric:tabular-nums}
 .s3-stock-group .hgrid{display:flex;flex-direction:column;gap:4px;max-height:84px;overflow:auto}
 .s3-stock-group .hgrid .hold{height:auto;text-align:left;padding:4px 8px;font-size:13px}
 .s3-stock-group .hgrid .hold.on{background:#e9f2fb;border-color:#9cbbd8;color:#144c7c;font-weight:600}
@@ -617,9 +615,7 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 
 /* PAUSE 메뉴·종료 확인: 윈도우 대화상자 모양 */
 .menu,.menu.quit{box-sizing:border-box;width:360px;padding:0 24px 22px;border:1px solid #c7c7c7;border-radius:8px;background:#f9f9f9;box-shadow:0 24px 64px #0003,0 6px 16px #0002;color:#202020;font:14px/20px 'Segoe UI Variable','Segoe UI','Malgun Gothic',sans-serif;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-#ov-menu .menu{width:468px;height:240.8px;padding-bottom:16px;gap:9px;zoom:var(--s3-dialog-scale,1)}
 .menu h2{margin:0 -24px;padding:20px 24px 6px;text-align:left;font-size:20px;line-height:28px;font-weight:600}
-#ov-menu .menu h2{padding-top:16px}
 .menu .s1-q{display:none}
 .menu .mb{height:32px;padding:0 12px;border:1px solid #d1d1d1;border-bottom-color:#b9b9b9;border-radius:4px;background:#fff;color:#1b1b1b;font:inherit;font-size:14px;font-weight:400}
 .menu .mb:not(.dark):hover{background:#f4f4f4}
@@ -639,5 +635,23 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 .menu .mb.dark:hover{background:#196ab9!important}
 #dock .s3-drawer{height:auto;padding:0;border:0;box-shadow:none;background:none;display:block}
 #dock .s3-drawer[hidden]{display:none}
+
+/* 만기 알림 창 — Windows 11 ContentDialog */
+#ov-small:has(.s3-cd){background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+.s3-cd{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:hidden;display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.14);border-radius:8px;background:#f9f9f9;color:#1b1b1b;box-shadow:0 32px 64px rgba(0,0,0,.37),0 2px 21px rgba(0,0,0,.3);font:400 14px/20px 'Segoe UI Variable Text','Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif;word-break:keep-all;text-align:left}
+.s3-cd *{box-sizing:border-box}
+.s3-cd-body{padding:24px 24px 24px}
+.s3-cd h2{margin:0 0 12px;font:600 20px/28px 'Segoe UI Variable Display','Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#1b1b1b}
+.s3-cd p{margin:0;color:#1b1b1b}
+.s3-cd p+p{margin-top:8px}
+.s3-cd .s3-cd-sum{font:600 28px/36px 'Segoe UI Variable Display','Segoe UI','Malgun Gothic',sans-serif;margin-top:4px}
+.s3-cd-cmd{display:flex;gap:8px;padding:24px;background:#f3f3f3;border-top:1px solid rgba(0,0,0,.057)}
+.s3-cd-cmd button{flex:1 1 0;min-width:0;height:32px;padding:0 12px;border:1px solid rgba(0,0,0,.057);border-bottom-color:rgba(0,0,0,.16);border-radius:4px;background:#fdfdfd;color:#1b1b1b;font-size:14px;line-height:20px;font-family:inherit;cursor:pointer}
+.s3-cd-cmd button:hover{background:#f9f9f9}
+.s3-cd-cmd button:active{background:#f9f9f9;color:rgba(27,27,27,.64);border-bottom-color:rgba(0,0,0,.057)}
+.s3-cd-cmd button.s3-cd-pri{background:#0067c0;border-color:#0067c0;border-bottom-color:rgba(0,0,0,.4);color:#fff}
+.s3-cd-cmd button.s3-cd-pri:hover{background:#1975c5}
+.s3-cd-cmd button.s3-cd-pri:active{background:#3183ca;color:rgba(255,255,255,.7)}
+.s3-cd-cmd button:focus-visible{outline:2px solid #1b1b1b;outline-offset:1px;box-shadow:inset 0 0 0 1px #fff}
 
 }

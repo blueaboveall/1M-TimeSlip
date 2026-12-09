@@ -69,14 +69,13 @@ async function boot() {
   });
 }
 const GTAB_OUT = 22;   // 그래프 탭이 게임 화면 바깥으로 나오는 폭
-function gameStageScale(width, height) { return Math.min(width / 1280, height / 820, 2); }
 function fit() {
   // 게임 화면(1280×820)은 그대로. 왼쪽 그래프 탭(바깥 22px) 자리가 없을 때만 그만큼 작게
   const st = $('#stage'), W = window.innerWidth, H = window.innerHeight;
   if (st.dataset.scenario === 'S1') {
     if (document.querySelector('#scr-game.on, #scr-result.on, #scr-principle.on')) {
       // S1 게임·결과·원칙 화면: 창 크기에 꽉 차게. 배율은 1280×820이 들어가는 만큼, 남는 방향은 화면 자체를 넓혀서 배경·창이 채움
-      const scale = gameStageScale(W, H);
+      const scale = Math.min(W / 1280, H / 820, 2);
       st.style.width = W / scale + 'px'; st.style.height = H / scale + 'px';
       st.style.transformOrigin = 'top left'; st.style.transform = `scale(${scale})`; st.style.margin = '0';
       if (st._fitK !== scale) { st._fitK = scale; requestAnimationFrame(() => { if (G && $('#scr-game').classList.contains('on')) renderGraph(); }); }
@@ -244,7 +243,7 @@ function step(first) {
   render();
   const st = G.step;
   if (G.pendingMaturity.length) queue.push(openMature);
-  const xpMaturity = t => G.sc === 'S1' && !guideOnly && /^[^\n]+ 만기!/.test(t);
+  const xpMaturity = t => ((G.sc === 'S1' && !guideOnly) || s3On()) && /^[^\n]+ 만기!/.test(t);
   for (const notice of G.notices.filter(xpMaturity)) {
     queue.push(() => openS1MaturityNotice(notice));
   }
@@ -272,15 +271,14 @@ function doneModal() { setTimeout(() => { nextInQueue(); }, 0); }
 
 /* ---------- 뉴스·피드 ---------- */
 function absorbNews(list) {
-  const st = G.step; let gotPost = false, gotNews = false;
+  const st = G.step; let gotPost = false;
   if (st.first) { newsMore = []; newsSide = []; }
   list.forEach(e => {
-    if (e.type === 'news') { if (newsMain && newsMain.date.slice(0, 7) === e.date.slice(0, 7)) newsMore.unshift(newsMain); newsMain = e; gotNews = true; }   // 같은 달 뉴스만 아래에
+    if (e.type === 'news') { if (newsMain && newsMain.date.slice(0, 7) === e.date.slice(0, 7)) newsMore.unshift(newsMain); newsMain = e; }   // 같은 달 뉴스만 아래에
     else if (e.type === 'disclosure' || e.type === 'alert') newsSide.unshift(e);
     else if (e.type === 'friend' || e.type === 'rumor') { feedItems.unshift(e); gotPost = true; }
   });
   if (gotPost && G.sc === 'S1' && !guideOnly) playS1Bell();
-  if (s3On() && !st.pause && (gotPost || gotNews)) s3Sound.play(gotPost ? 'message' : 'news');
   newsMore = newsMore.slice(0, 2); newsSide = newsSide.slice(0, 2); feedItems = feedItems.slice(0, 8);
 }
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
@@ -718,7 +716,7 @@ function bindDrawer(H) {
   const qty = H.querySelector('#dw-qty'); if (qty) { qty.oninput = () => { qty.value = qty.value.replace(/[^0-9]/g, ''); d.qty = Math.min(Math.max(0, +qty.value.replace(/[^0-9]/g, '') || 0), d.max); }; qty.onchange = () => { if (drawer === d) redraw(); }; }
   const hg = H.querySelector('.hgrid'); if (hg) { hg.scrollTop = d.hgScroll || 0; hg.onscroll = () => { d.hgScroll = hg.scrollTop; }; }   // 다시 그려도 스크롤 위치 그대로
   H.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const k = +b.dataset.pick; d.sel = d.sel === k ? null : k; if (d.err && d.err.f === 'prod') d.err = null; redraw(); });   // 해지·팔 것 고르기 (다시 누르면 취소)
-  const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); if (G.sc === 'S1') playS1Click(); else if (s3On()) s3Sound.play('click'); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
+  const go = H.querySelector('#dw-go'); if (go) go.onmousedown = e => { e.preventDefault(); if (G.sc === 'S1') playS1Click(); doTrade(); };   // 입력칸 blur로 다시 그려지기 전에 처리
 }
 // 이유를 안 골라도 메모를 적었으면 '기타'로 기록 (메모가 곧 이유)
 function whyOk(reason, memo) { return reason >= 0 || memo.trim() !== ''; }
@@ -771,7 +769,7 @@ function openPause(p) {
   pauseCtx.lead = lead;
   drawPause();
   $('#ov-pause').hidden = false;
-  if (s3On()) s3Sound.play('stop'); else playS1PauseCue();
+  playS1PauseCue();
 }
 function drawPause() {
   const g = G, c = pauseCtx, p = c.p, H = c.H;
@@ -994,6 +992,7 @@ function showS1Maturity(title, body, actions) {
   playS1Alert();
 }
 function openS1MaturityNotice(notice) {
+  if (s3On()) { s3MatureNotice(notice); $('#mt-confirm').onclick = closeSmall; return; }
   const end = notice.indexOf('!');
   showS1Maturity(notice.slice(0, end + 1), esc(notice.slice(end + 2)),
     '<button type="button" class="s1-ok" id="mt-confirm">확인</button>');
@@ -1006,9 +1005,7 @@ function openMature() {
 지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요.<br>다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
       '<button type="button" class="s1-ok" id="mt-cash">현금으로 받기</button><button type="button" class="s1-ok" id="mt-renew">다시 1년 예금 ▶</button>');
   } else if (s3On()) {
-    $('#small-box').className = 's3-box';
-    $('#small-box').innerHTML = `<div class="s3-reflection-window s3-annual-dialog" open style="height:auto;width:min(560px,calc(100vw - 32px));grid-template-rows:auto auto auto"><header class="s3-pause-header"><h2>예금 만기!</h2><span>${g.label()}</span></header><div class="s3-reflection-body" style="display:grid;gap:10px"><h3 style="font-size:16px">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</h3><p style="margin:0;color:#565656">지금 1년 정기예금 금리는 연 ${g.month.dep}%예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</p></div><footer class="s3-reflection-footer"><button type="button" id="mt-cash">현금으로 받기</button><button type="button" class="s3-primary" id="mt-renew">다시 1년 예금</button></footer></div>`;
-    $('#ov-small').hidden = false;
+    s3Dialog('예금 만기', `<p>원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후)</p><p class="s3-cd-sum">${won(tot)}</p><p>지금 1년 정기예금 금리는 연 ${g.month.dep}%예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</p>`, [['mt-cash', '현금으로 받기'], ['mt-renew', '다시 1년 예금', true]]);
   } else smallModal(`<div class="sm-h"><b>예금 만기!</b><span>${g.label()}</span></div><div class="sm-b">
     <div class="sm-sum">원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}</div>
     <div>지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요. 다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.</div>
@@ -1328,5 +1325,4 @@ function finish(openSeparate = false, persist = true) {
   if (openSeparate && G.sc === 'S1') openS1ResultWindow(store.get(SAVE_KEY));
 }
 installS1Sound();
-s3Sound.install();
 boot();
