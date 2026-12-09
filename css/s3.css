@@ -654,4 +654,7 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 .s3-cd-cmd button.s3-cd-pri:active{background:#3183ca;color:rgba(255,255,255,.7)}
 .s3-cd-cmd button:focus-visible{outline:2px solid #1b1b1b;outline-offset:1px;box-shadow:inset 0 0 0 1px #fff}
 
+/* 금액 입력칸 바로 아래에 +1만 … 버튼이 붙도록 (칸이 늘어나 버튼이 아래로 밀리던 문제) */
+.s3-stock-group>.s3-stock-quantity{flex:none;align-self:stretch;height:auto;min-height:0;align-content:start}
+
 }
