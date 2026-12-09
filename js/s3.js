@@ -96,8 +96,8 @@ function s3Composer() {
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
   f.addEventListener('submit', e => {
     e.preventDefault(); const t = inp.textContent.trim(); if (!t) return;
-    const fd = $('#feed'), d = document.createElement('div'); d.className = 'story-outgoing'; d.textContent = t; fd.appendChild(d);
-    inp.textContent = ''; sync(); fd.scrollTop = fd.scrollHeight;
+    s3Chat.push({ id: 'me-' + Date.now(), out: true, text: t });
+    inp.textContent = ''; sync(); render(); $('#feed').scrollTop = $('#feed').scrollHeight; saveGame(false);
   });
 }
 // 창 크기에 맞춤: 1280×820이 들어가는 만큼만 줄이고, 남는 쪽은 바탕화면이 채움
@@ -142,8 +142,7 @@ function s3RenderNews(newsMain, more, side) {
   m.style.webkitLineClamp = String(Math.max(1, Math.floor(m.clientHeight / 18.75)));
 }
 function s3RenderFeed(items) {
-  const L = items.slice().reverse();
-  return L.map(e => `<div style="display:flex;gap:8px;align-items:flex-start"><span style="width:32px;height:32px;border-radius:50%;background:#e8e8f6;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none">${friendEmoji(e.by)}</span><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:11.5px;color:#616161">${esc(friendName(e.by))}</span><div style="background:#fff;border:1px solid #ebebeb;border-radius:2px 8px 8px 8px;padding:8px 10px;font-size:13px;line-height:1.5">${esc(e.text)}</div></div></div>`).join('');
+  return items.slice(-200).map(e => e.out ? `<div class="story-outgoing">${esc(e.text)}</div>` : `<div style="display:flex;gap:8px;align-items:flex-start"><span style="width:32px;height:32px;border-radius:50%;background:#e8e8f6;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none">${friendEmoji(e.by)}</span><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:11.5px;color:#616161">${esc(friendName(e.by))}</span><div style="background:#fff;border:1px solid #ebebeb;border-radius:2px 8px 8px 8px;padding:8px 10px;font-size:13px;line-height:1.5">${esc(e.text)}</div></div></div>`).join('');
 }
 function s3RenderMix() {
   const mx = G.mix(), parts = Object.entries(mx).filter(([, x]) => x > 0.5), tot = parts.reduce((a, [, x]) => a + x, 0) || 1;

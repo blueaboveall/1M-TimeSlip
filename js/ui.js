@@ -13,6 +13,7 @@ let DATA = null, G = null;
 const opt = { sc: 'S1', mode: 'normal' };
 let principle = null, timer = null, running = false, userStop = false, forcedSc = null;
 const OPEN_SC = ['S1', 'S2', 'S3'];   // 화면에서 열린 시나리오 (S2·S3를 열면 여기에 추가)
+let s3Chat = [];   // S3 단톡방 전체 기록(오래된 것 위): 받은 글 + 내가 보낸 글
 let feedItems = [], newsMain = null, newsMore = [], newsSide = [], feedSig = '';
 let toastQ = [], toastBusy = false, toastTimer = 0;
 let drawer = null;
@@ -138,7 +139,7 @@ function saveGame(done) {
   if (!G) return;
   const g = {}; G_KEYS.forEach(k => { g[k] = G[k]; });
   g.s = Object.assign({}, G.s, { cash: G.s.cash }); g.cumFlow = G.cumFlow;
-  store.set(SAVE_KEY, { v: SAVE_VER, sc: G.sc, done: !!done, g, ui: { feedItems, newsMain, newsMore, newsSide, graphMode, principle, opt } });
+  store.set(SAVE_KEY, { v: SAVE_VER, sc: G.sc, done: !!done, g, ui: { feedItems, s3Chat, newsMain, newsMore, newsSide, graphMode, principle, opt } });
 }
 function clearSave() { saveSig = ''; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 // 창(멈춤·계획·결산·카드 창·가이드)이 하나도 없는 '안전한 때'에만, 바뀐 게 있으면 저장. 창이 떠 있을 때 새로고침하면 그 직전 상태로 돌아가 같은 창이 다시 뜸
@@ -165,7 +166,7 @@ function restoreGame(sv, resultWindow = false) {
     g.s.cash = cash; g.cumFlow = sv.g.cumFlow || {};   // 현금 넣을 때 쌓인 기록은 저장해 둔 것으로 되돌림
     G = g;
     if (sv.done) { finish(false, !resultWindow); return true; }
-    feedItems = u.feedItems || []; newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
+    feedItems = u.feedItems || []; s3Chat = u.s3Chat || feedItems.slice().reverse(); newsMain = u.newsMain; newsMore = u.newsMore || []; newsSide = u.newsSide || []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false; graphMode = u.graphMode || 'me';
     guideOnly = false; s1ClicksOn = G.i > 0;   // 이어 하기: 이미 첫 계획을 지난 판이면 클릭음 켬
     $('#drawer').hidden = true; $('#dock-cards').hidden = false;
     ['#ov-pause', '#ov-menu', '#ov-small', '#ov-quit'].forEach(x => $(x).hidden = true);
@@ -185,7 +186,7 @@ function startGame(forceGuide) {
   const sc = forcedSc || (opt.sc === 'random' ? OPEN_SC[Math.floor(Math.random() * OPEN_SC.length)] : opt.sc);   // 한 판 더는 forcedSc
   forcedSc = null;
   G = new Game(DATA, sc, { mode: opt.mode, principle });
-  feedItems = []; newsMain = null; newsMore = []; newsSide = []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false;
+  feedItems = []; s3Chat = []; newsMain = null; newsMore = []; newsSide = []; feedSig = ''; toastQ = []; drawer = null; queue = []; userStop = false;
   $('#drawer').hidden = true; $('#dock-cards').hidden = false;
   ['#ov-pause', '#ov-menu', '#ov-small', '#ov-quit'].forEach(s => $(s).hidden = true);
   show('scr-game');
@@ -276,11 +277,10 @@ function absorbNews(list) {
   list.forEach(e => {
     if (e.type === 'news') { if (newsMain && newsMain.date.slice(0, 7) === e.date.slice(0, 7)) newsMore.unshift(newsMain); newsMain = e; }   // 같은 달 뉴스만 아래에
     else if (e.type === 'disclosure' || e.type === 'alert') newsSide.unshift(e);
-    else if (e.type === 'friend' || e.type === 'rumor') { feedItems.unshift(e); gotPost = true; }
+    else if (e.type === 'friend' || e.type === 'rumor') { feedItems.unshift(e); if (G.sc === 'S3') s3Chat.push(e); gotPost = true; }
   });
   if (gotPost && G.sc === 'S1' && !guideOnly) playS1Bell();
   if (gotPost && s3On()) S3_SND.play('message');
-  if (s3On() && list.some(e => e.type === 'news')) S3_SND.play('news');
   newsMore = newsMore.slice(0, 2); newsSide = newsSide.slice(0, 2); feedItems = feedItems.slice(0, 8);
 }
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
@@ -345,11 +345,11 @@ function render() {
   else if (G.sc === 'S1' && !guideOnly) renderS1NewsText(newsMain);
   else fitNews();
   // 주변의 이야기: 새 글이 왔을 때만 다시 그리고 맨 아래로. 그 밖에는 스크롤 위치 그대로
-  const fd = $('#feed'), sig = G.sc + '|' + feedItems.map(e => e.id || e.date + e.text).join('|');
+  const fd = $('#feed'), sig = G.sc + '|' + (s3On() ? s3Chat : feedItems).map(e => e.id || e.date + e.text).join('|');
   if (sig !== feedSig) {
     feedSig = sig;
     fd.className = 'feed-list sc-' + G.sc;
-    fd.innerHTML = feedItems.length ? feedHTML(feedItems) : '<div class="empty">조용한 하루예요.</div>';
+    fd.innerHTML = s3On() ? (s3Chat.length ? s3RenderFeed(s3Chat) : '<div class="empty">조용한 하루예요.</div>') : feedItems.length ? feedHTML(feedItems) : '<div class="empty">조용한 하루예요.</div>';
     if (s3On()) fd.className = '';
     fd.scrollTop = G.sc === 'S2' ? 0 : fd.scrollHeight;
   }
@@ -1060,7 +1060,9 @@ function openPlan() {
     $('#plan-ok').onmousedown = e => {
       e.preventDefault();
       $$('#small-box [data-pi]').forEach(i => { const k = i.dataset.pi, o = k === 'sav' ? 'fund' : 'sav'; planDraft[k] = Math.min(Math.max(0, (+i.value.replace(/[^0-9]/g, '') || 0) * 10000), cap - planDraft[o]); });
+      const first = g.step.mi === 0;
       g.applyPlan(planDraft); closeSmall();
+      if (first && s3On()) S3_SND.play('start');   // 첫 '올해 돈 계획'을 닫고 화면이 처음 보일 때 한 번
     };
   };
   $('#ov-small').hidden = false; draw();
