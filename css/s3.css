@@ -637,7 +637,7 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 #dock .s3-drawer[hidden]{display:none}
 
 /* 만기 알림 창 — Windows 11 ContentDialog */
-#ov-small:has(.s3-cd){background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+#ov-small:not([hidden]):has(.s3-cd){background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
 .s3-cd{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:hidden;display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.14);border-radius:8px;background:#f9f9f9;color:#1b1b1b;box-shadow:0 32px 64px rgba(0,0,0,.37),0 2px 21px rgba(0,0,0,.3);font:400 14px/20px 'Segoe UI Variable Text','Segoe UI','Malgun Gothic','Apple SD Gothic Neo',sans-serif;word-break:keep-all;text-align:left}
 .s3-cd *{box-sizing:border-box}
 .s3-cd-body{padding:24px 24px 24px}
@@ -656,5 +656,6 @@ button,select,summary,input:is([type=button],[type=submit],[type=reset],[type=ch
 
 /* 금액 입력칸 바로 아래에 +1만 … 버튼이 붙도록 (칸이 늘어나 버튼이 아래로 밀리던 문제) */
 .s3-stock-group>.s3-stock-quantity{flex:none;align-self:stretch;height:auto;min-height:0;align-content:start}
+#s3-stock-order .s3-stock-amount-shortcuts button{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding-top:0;padding-bottom:0}
 
 }
