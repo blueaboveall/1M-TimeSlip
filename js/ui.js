@@ -279,6 +279,8 @@ function absorbNews(list) {
     else if (e.type === 'friend' || e.type === 'rumor') { feedItems.unshift(e); gotPost = true; }
   });
   if (gotPost && G.sc === 'S1' && !guideOnly) playS1Bell();
+  if (gotPost && s3On()) S3_SND.play('message');
+  if (s3On() && list.some(e => e.type === 'news')) S3_SND.play('news');
   newsMore = newsMore.slice(0, 2); newsSide = newsSide.slice(0, 2); feedItems = feedItems.slice(0, 8);
 }
 function friendName(by) { const f = G.friends[by]; return f ? f.name : ''; }
@@ -770,6 +772,7 @@ function openPause(p) {
   drawPause();
   $('#ov-pause').hidden = false;
   playS1PauseCue();
+  if (s3On()) S3_SND.play('stop');
 }
 function drawPause() {
   const g = G, c = pauseCtx, p = c.p, H = c.H;
