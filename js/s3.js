@@ -308,7 +308,7 @@ function s3TradeHTML(d, o) {
 }
 
 /* ---------- 결산 · 올해 돈 계획 ---------- */
-function s3Short(n) { return n === '빚투·레버리지' ? '빚투' : n; }
+function s3Short(n) { return n === '빚투·레버리지' ? '레버리지 및 빚투' : n; }
 function s3YearHTML(y, r, win, order, gain, mixOf) {
   const rows = [0, 5, 11].map(k => {
     const mx = mixOf(k), tot = order.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;

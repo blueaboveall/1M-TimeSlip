@@ -1092,11 +1092,11 @@ function yearAssetGain(y) {
 function yearMixHTML(y) {
   const rows = [0, 5, 11].map(k => {
     const mx = G.mixMonthly[(y - 1) * 12 + k], tot = YE_ORDER.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;
-    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span style="flex:${p};background:${MIX_COLOR[n]}" title="${n} ${Math.round(p)}%">${p >= 9 ? `${n === '빚투·레버리지' ? '빚투' : n} ${Math.round(p)}%` : ''}</span>`; }).join('');
+    const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span style="flex:${p};background:${MIX_COLOR[n]}" title="${n} ${Math.round(p)}%">${p >= 9 ? `${n === '빚투·레버리지' ? '레버리지 및 빚투' : n} ${Math.round(p)}%` : ''}</span>`; }).join('');
     return `<div class="ye-bar"><b>${k + 1}월</b><div class="ye-bars">${segs}</div></div>`;
   }).join('');
   const g = yearAssetGain(y), keys = YE_ORDER.filter(n => n in g);
-  const gains = keys.map(n => `<span class="ye-g"><i style="background:${MIX_COLOR[n]}"></i>${n === '빚투·레버리지' ? '빚투' : n} <em class="${g[n] >= 0 ? 'up' : 'down'}">${g[n] >= 0 ? '+' : '−'}${won(Math.abs(g[n]))}</em></span>`).join('');
+  const gains = keys.map(n => `<span class="ye-g"><i style="background:${MIX_COLOR[n]}"></i>${n === '빚투·레버리지' ? '레버리지 및 빚투' : n} <em class="${g[n] >= 0 ? 'up' : 'down'}">${g[n] >= 0 ? '+' : '−'}${won(Math.abs(g[n]))}</em></span>`).join('');
   return `<div class="ye-mix"><div class="ye-mh"><b>올해 내 돈은 어디에 있었나</b></div>${rows}
     <div class="ye-gains"><b>올해 자산별 손익</b>${gains || '<span class="dw-info">현금으로만 가지고 있었어요</span>'}</div></div>`;
 }
@@ -1109,7 +1109,7 @@ function yearNews(y) {             // 그해 1~12월 실제 뉴스 (근거표), 
 }
 const S1_YE_COL = { '예금': '#fffdf5', '적금': '#dde5f0', '채권': '#adc0dc', '금': '#e6b23c', '주식': '#eee0a7', '지수 투자': '#d8d1e6', '빚투·레버리지': '#e6c8c0', '현금': '#d1d8df' };
 function openYearEndS1(y, r, win) {
-  const short = n => n === '빚투·레버리지' ? '빚투' : n;
+  const short = n => n === '빚투·레버리지' ? '레버리지 및 빚투' : n;
   const rows = [0, 5, 11].map(k => {
     const mx = G.mixMonthly[(y - 1) * 12 + k], tot = YE_ORDER.reduce((a, n) => a + Math.max(mx[n] || 0, 0), 0) || 1;
     const segs = YE_ORDER.filter(n => (mx[n] || 0) > 0).map(n => { const p = mx[n] / tot * 100; return `<span class="review-segment" style="width:${p}%;background:${S1_YE_COL[n]}" title="${short(n)} ${Math.round(p)}%">${(short(n).length + 5) * 8.5 + 8 <= p * 7.9 ? short(n) + ' ' + Math.round(p) + '%' : ''}</span>`; }).join('');
