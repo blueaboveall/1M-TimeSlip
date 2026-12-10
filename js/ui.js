@@ -355,7 +355,7 @@ function render() {
   }
   renderMix(); renderGraph(); renderDock();
 }
-const S1_MIX = { '주식': ['주식', '#316ac5'], '예금': ['예금', '#9dbcf0'], '적금': ['적금', '#64a33b'], '현금': ['현금', '#b8b5a6'], '채권': ['채권', '#65a59c'], '지수 투자': ['지수 투자', '#9e8abb'], '금': ['금', '#e7bc47'], '빚투·레버리지': ['빚투', '#b96c5c'] };
+const S1_MIX = { '주식': ['주식', '#316ac5'], '예금': ['예금', '#9dbcf0'], '적금': ['적금', '#64a33b'], '현금': ['현금', '#b8b5a6'], '채권': ['채권', '#65a59c'], '지수 투자': ['지수 투자', '#9e8abb'], '금': ['금', '#e7bc47'], '빚투·레버리지': ['레버리지 및 빚투', '#b96c5c'] };
 const S1_STOCK_MIX = ['#316ac5', '#e7bc47', '#aaa0bf', '#64a33b', '#b96c5c'];
 function renderMixS1() {
   const title = $('#g-mix strong'), stk = typeof graphMode !== 'undefined' && graphMode === 'stk';

@@ -147,7 +147,7 @@ function s3RenderFeed(items) {
 function s3RenderMix() {
   const mx = G.mix(), parts = Object.entries(mx).filter(([, x]) => x > 0.5), tot = parts.reduce((a, [, x]) => a + x, 0) || 1;
   $('#mixbar').innerHTML = parts.map(([k, x]) => `<span style="flex:${x};background:${S3_MIX[k]}"></span>`).join('');
-  $('#mixlg').innerHTML = parts.map(([k, x]) => `<span><i style="background:${S3_MIX[k]}"></i>${k === '빚투·레버리지' ? '빚투' : k} ${(x / tot * 100).toFixed(1)}%</span>`).join('');
+  $('#mixlg').innerHTML = parts.map(([k, x]) => `<span><i style="background:${S3_MIX[k]}"></i>${k === '빚투·레버리지' ? '레버리지 및 빚투' : k} ${(x / tot * 100).toFixed(1)}%</span>`).join('');
 }
 function s3RenderTabs() {
   const nm = { me: '내 자산', idx: idxName(), stk: '주식 차트', gold: '금' };
