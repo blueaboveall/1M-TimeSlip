@@ -145,6 +145,7 @@ function s3RenderFeed(items) {
   return items.slice(-200).map(e => e.out ? `<div class="story-outgoing">${esc(e.text)}</div>` : `<div style="display:flex;gap:8px;align-items:flex-start"><span style="width:32px;height:32px;border-radius:50%;background:#e8e8f6;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none">${friendEmoji(e.by)}</span><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:11.5px;color:#616161">${esc(friendName(e.by))}</span><div style="background:#fff;border:1px solid #ebebeb;border-radius:2px 8px 8px 8px;padding:8px 10px;font-size:13px;line-height:1.5">${esc(e.text)}</div></div></div>`).join('');
 }
 function s3RenderMix() {
+  $('#g-mix strong').textContent = '현재 보유 자산 구성';
   const mx = G.mix(), parts = Object.entries(mx).filter(([, x]) => x > 0.5), tot = parts.reduce((a, [, x]) => a + x, 0) || 1;
   $('#mixbar').innerHTML = parts.map(([k, x]) => `<span style="flex:${x};background:${S3_MIX[k]}"></span>`).join('');
   $('#mixlg').innerHTML = parts.map(([k, x]) => `<span><i style="background:${S3_MIX[k]}"></i>${k === '빚투·레버리지' ? '레버리지 및 빚투' : k} ${(x / tot * 100).toFixed(1)}%</span>`).join('');
@@ -163,8 +164,15 @@ function s3Folder(k, val, sub) {
 }
 
 /* ---------- 그래프 ---------- */
+/* 온보딩 가이드용 예시 그래프 (실제 기록·시세가 아님 — 어느 해인지 알려주지 않기 위해) */
+let s3Demo = null;   // null | 'me' | 'stk'
+function s3DemoHist() {
+  const tot = [100, 106, 113, 121, 130, 141, 137, 146, 158, 171, 186, 203], inv = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144];
+  return tot.map((t, j) => ({ i: j, mi: j, w: 0, nw: 0, total: t * 10000, invested: inv[j] * 10000, pause: j === 6 }));
+}
+const S3_DEMO_STK = [[1, 1.05, 1.12, 1.08, 1.2, 1.32, 1.28, 1.4, 1.52, 1.47, 1.6, 1.72], [1, .97, .93, .96, .9, .88, .92, .95, .9, .93, .99, 1.04]];
 function s3Graph() {
-  const H = G.history, svg = $('#graph'), gl = $('#s3-gl'), head = $('#s3-graph-head'), tip = $('#graph-tip');
+  const H = s3Demo ? s3DemoHist() : G.history, svg = $('#graph'), gl = $('#s3-gl'), head = $('#s3-graph-head'), tip = $('#graph-tip');
   const span = Math.max(12, Math.ceil(hx(H[H.length - 1])));
   const X = h => 600 * hx(h) / span;
   const mm = arr => { const v = arr.filter(x => x != null && !isNaN(x)); return [Math.min(...v), Math.max(...v)]; };
@@ -199,7 +207,7 @@ function s3Graph() {
   } else {
     head.innerHTML = '<b id="graph-title">주식 차트</b><span id="graph-detail">처음 가격 = ×1</span>';
     const names = G.stockNames;
-    const ser = names.map(n => { let b = null; return H.map(h => { const p = G.steps[h.i].px.stocks[n]; if (!p) return null; if (b === null) b = p; return p / b; }); });
+    const ser = s3Demo ? names.map((n, k) => k < 2 ? S3_DEMO_STK[k] : H.map(() => null)) : names.map(n => { let b = null; return H.map(h => { const p = G.steps[h.i].px.stocks[n]; if (!p) return null; if (b === null) b = p; return p / b; }); });
     const all = ser.flat().filter(x => x), lmx = Math.log10(Math.max(1.05, ...all)), lmn = Math.log10(Math.min(0.95, ...all));
     const Y = r => lmx - lmn < 1e-9 ? 100 : 190 - (Math.log10(r) - lmn) / (lmx - lmn) * 174;
     let lines = '', labs = [];
@@ -404,4 +412,18 @@ function s3Dialog(title, bodyHTML, buttons) {
 function s3MatureNotice(notice) {
   const end = notice.indexOf('!'), lines = notice.slice(end + 2).split('\n');
   s3Dialog(notice.slice(0, end), lines.map(t => `<p>${esc(t)}</p>`).join(''), [['mt-confirm', '확인', true]]);
+}
+
+/* 온보딩 가이드 단계별 그림 (S3) */
+function s3GuideDemo(kind, raise) {
+  s3Demo = kind === 'me' || kind === 'stk' || kind === 'stkmix' ? (kind === 'me' ? 'me' : 'stk') : null;
+  graphMode = s3Demo === 'stk' ? 'stk' : 'me';
+  $('#g-graph').classList.toggle('guide-up', kind === 'me' && !!raise);
+  renderGTabs(); s3Graph();
+  if (kind === 'stkmix') {   // 아래 칸: 예시 주식 구성
+    $('#g-mix strong').textContent = '현재 주식 구성';
+    const ex = [[G.stockNames[0], 60, S3_STOCK[0]], [G.stockNames[1], 40, S3_STOCK[1]]];
+    $('#mixbar').innerHTML = ex.map(([, p, c]) => `<span style="flex:${p};background:${c}"></span>`).join('');
+    $('#mixlg').innerHTML = ex.map(([n, p, c]) => `<span><i style="background:${c}"></i>${n} ${p}%</span>`).join('');
+  } else s3RenderMix();
 }

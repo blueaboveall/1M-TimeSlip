@@ -575,3 +575,8 @@ input{font-family:inherit}
 .feed-list.sc-S3::-webkit-scrollbar-thumb,.pm-box.f.sc-S3::-webkit-scrollbar-thumb{background:rgba(60,72,88,.38);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
 .feed-list.sc-S3::-webkit-scrollbar-thumb:hover,.pm-box.f.sc-S3::-webkit-scrollbar-thumb:hover{background-color:rgba(60,72,88,.55)}
 .feed-list.sc-S3::-webkit-scrollbar-button,.pm-box.f.sc-S3::-webkit-scrollbar-button{display:none;height:0}
+
+/* 온보딩 가이드: 폰트가 넓은 환경(맥 AppleGothic 등)에서도 버튼 글자가 줄바꿈되며 깨지지 않게 */
+.cb-f{gap:4px;flex-wrap:wrap;row-gap:8px}
+.cb-f>*{flex:none;white-space:nowrap}
+.cb-prev{margin-right:2px}

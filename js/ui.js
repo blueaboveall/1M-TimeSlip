@@ -1216,6 +1216,7 @@ const PAUSE_MINI = `<div class="cb-mini"><div class="cm-h"><b>잠깐, 멈춤!</b
 // 가이드 3단계: 직접 해 볼 수 있게 예시 그래프를 잠깐 그림 (실제 기록 아님)
 // 가이드 단계별 그림: 'me' = 예시 자산 그래프, 'stk' = 주식차트 탭을 고른 모습, 'stkmix' = + 아래 칸 예시 주식 구성
 function guideDemo(kind, raise) {
+  if (s3On()) return s3GuideDemo(kind, raise);
   if (kind === 'stk' || kind === 'stkmix') {
     demoGraph(false, true);
     graphMode = 'stk'; renderGTabs();
@@ -1276,7 +1277,7 @@ function drawGuide() {
   const box = $('#coach-box'), ar = $('#coach-arrow'), hole = $('#coach-hole');
   let x, y, w, h, below = true, bx, by;
   if (sel) {
-    const r = $(sel).getBoundingClientRect();
+    const r = $(s3On() ? ({ '#g-news': '#s3-news-window', '#g-feed': '#s3-story-window' }[sel] || sel) : sel).getBoundingClientRect();
     x = (r.left - stage.left) / k; y = (r.top - stage.top) / k; w = r.width / k; h = r.height / k;
     below = y + h + 200 < SH;
     bx = Math.min(Math.max(x + 19, 20), SW - 510); by = below ? y + h + 24 : y - 200;
