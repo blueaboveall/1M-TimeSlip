@@ -86,7 +86,16 @@ function fit() {
   st.style.margin = `0 0 0 ${Math.max(GTAB_OUT * k, (W - 1280 * k) / 2)}px`;   // 가능하면 가운데, 모자라면 탭 자리만큼만 오른쪽으로
   st.style.transform = `scale(${k})`;
 }
+// Safari의 제스처와 트랙패드 확대는 시나리오 진입 전까지만 제한한다.
+function guardPinch(e) {
+  if (!document.documentElement.classList.contains('allow-zoom')) e.preventDefault();
+}
+for (const event of ['gesturestart', 'gesturechange']) document.addEventListener(event, guardPinch, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) guardPinch(e); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey) guardPinch(e); }, { passive: false });
+
 function show(id) {
+  document.documentElement.classList.toggle('allow-zoom', !guideOnly && id !== 'scr-title' && id !== 'scr-option');
   const themedSc = !guideOnly && G && (G.sc === 'S1' || G.sc === 'S3') && ['scr-game', 'scr-result', 'scr-principle', 'scr-check'].includes(id) ? G.sc : null;
   if (themedSc) $('#stage').dataset.scenario = themedSc;
   else delete $('#stage').dataset.scenario;
@@ -573,13 +582,14 @@ function whyCol() {
 function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${Math.floor(mi / 12) + 1}년차 ${mi % 12 + 1}월`; }
 
 // 항목 안의 숫자와 단위는 함께 두고, 공간이 부족하면 항목 단위로 줄을 바꾼다.
-function s1SaleDetails(rows) {
-  return '<div class="dw-info s1-sale-details">' + rows.map(row =>
+function s1TradeDetails(rows) {
+  return '<div class="dw-info s1-trade-details">' + rows.map(row =>
     '<div>' + row.map(part => '<span>' + esc(part) + '</span>').join('') + '</div>').join('') + '</div>';
 }
 function drawDrawer() {
   const d = drawer, g = G, s = g.s, m = g.month, A = d.asset, buy = d.tab === 0;
-  const s1Sale = g.sc === 'S1' && !guideOnly && d.host === '#drawer' && !buy;
+  const s1Drawer = g.sc === 'S1' && !guideOnly && d.host === '#drawer';
+  const s1Sale = s1Drawer && !buy;
   const showHoldingsSummary = g.sc !== 'S1';
   let c1 = '', c2 = '', act = '', row = '', warn = '', wkey = 'price';
   d.max = 0; d.span = false;
@@ -635,10 +645,17 @@ function drawDrawer() {
       let info = `1주 ${won(p)} · 보유 ${fmt(h.n)}주`;
       if (mg) info += h.loan ? `<br>빌린 돈 ${won(h.loan)} · 담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}% · 이자 연 ${g.marginRate().toFixed(2)}%` : ` · 이자 연 ${g.marginRate().toFixed(2)}%`;
       else if (h.n) info += buy ? ` · 평균단가 ${won(h.cost / h.n)}` : `<br>평균단가 ${won(h.cost / h.n)} · 지금 팔면 ${pctTxt(p / (h.cost / h.n) - 1)}`;
-      if (s1Sale && mg) {
+      if (s1Drawer && mg && buy) {
+        const rows = [
+          [`보유 ${fmt(h.n)}주`, `이자 연 ${g.marginRate().toFixed(2)}%`],
+          [`1주 ${won(p)}`, `빌린 돈 ${won(h.loan)}`]
+        ];
+        if (h.loan) rows.push([`담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}%`]);
+        c1 += s1TradeDetails(rows);
+      } else if (s1Sale && mg) {
         // marginSell과 같은 거래세·상환액 기준. 이미 현금으로 낸 이자는 제외.
         const equity = p * h.n * (1 - g._mTax(d.prod)) - h.loan;
-        c1 += s1SaleDetails([
+        c1 += s1TradeDetails([
           [`보유 ${fmt(h.n)}주`, `지금 팔면 ${pctTxt(equity / h.cost - 1)}`],
           [`1주 ${won(p)}`, `빌린 돈 ${won(h.loan)}`],
           [`담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}%`, `이자 연 ${g.marginRate().toFixed(2)}%`]
@@ -665,24 +682,24 @@ function drawDrawer() {
     if (d.prod === 'fund') {
       if (s1Sale && s.fund.cost > 0) {
         const value = s.fund.units * g.fundPx;
-        c1 += s1SaleDetails([
+        c1 += s1TradeDetails([
           [`가진 펀드 ${won(value)}`, `지금 팔면 ${pctTxt(value / s.fund.cost - 1)}`],
-          [`투자 원금 ${won(s.fund.cost)}`, `보수 연 ${fundFee(g.step.ym)}%`],
-          ['코스피200 지수를 따라가요']
+          [`투자 원금 ${won(s.fund.cost)}`, `보수 연 ${fundFee(g.step.ym)}%`]
         ]);
-      } else c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 보수 연 ${fundFee(g.step.ym)}% · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
+      } else if (s1Sale) c1 += s1TradeDetails([['가진 펀드 ₩0', `보수 연 ${fundFee(g.step.ym)}%`]]);
+      else c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 보수 연 ${fundFee(g.step.ym)}% · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
       c2 = moneyCol('얼마?');
     } else {
       const p = d.prod === 'lev' ? g.levPx : g.etfPx, h = s[d.prod];
       d.max = buy ? Math.floor(s.cash / p) : h.n;
       const description = d.prod === 'lev' ? '코스피200 하루 움직임의 2배를 따라가요' : '코스피200 지수를 따라가요';
       if (s1Sale && h.n && h.cost > 0) {
-        c1 += s1SaleDetails([
+        c1 += s1TradeDetails([
           [`보유 ${fmt(h.n)}주`, `지금 팔면 ${pctTxt(p * h.n / h.cost - 1)}`],
-          [`1주 ${won(p)}`, `평균단가 ${won(h.cost / h.n)}`],
-          [description]
+          [`1주 ${won(p)}`, `평균단가 ${won(h.cost / h.n)}`]
         ]);
-      } else c1 += `<div class="dw-info">${description} · 1주 ${won(p)} · 보유 ${fmt(h.n)}주</div>`;
+      } else if (s1Sale) c1 += s1TradeDetails([[`보유 ${fmt(h.n)}주`, `1주 ${won(p)}`]]);
+      else c1 += `<div class="dw-info">${description} · 1주 ${won(p)} · 보유 ${fmt(h.n)}주</div>`;
       c2 = qtyCol('몇 주?', '주') + (d.qty ? `<div class="dw-info">${won(d.qty * p)}</div>` : '');
     }
     act = buy ? '사기 ▶' : '팔기 ▶';

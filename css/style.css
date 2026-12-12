@@ -2,6 +2,7 @@
 :root{--ink:#1f2328;--bg:#dfe8f3;--y:#ffd84a;--py:#fff6cc;--g:#b8c2cc;--g2:#c9d1db;--mut:#4b535d;--ph:#737a85;--red:#e53935;--up:#b71c1c;--down:#1565c0;--soft:#eef1f5;--pale:#f6f8fb}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
+html:not(.allow-zoom),html:not(.allow-zoom) body{touch-action:pan-x pan-y}
 body{position:fixed;inset:0}   /* 화면 전체가 끌려 움직이거나 튕기지 않게 (휴대폰·태블릿) */
 body{font-family:'Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums;overflow:hidden}
 button{font-family:inherit;color:var(--ink);cursor:pointer}
