@@ -245,15 +245,19 @@ function step(first) {
   const st = G.step;
   if (G.pendingMaturity.length) queue.push(openMature);
   const xpMaturity = t => ((G.sc === 'S1' && !guideOnly) || s3On()) && /^[^\n]+ 만기!/.test(t);
-  for (const notice of G.notices.filter(xpMaturity)) {
-    queue.push(() => openS1MaturityNotice(notice));
+  const isS1ForcedSale = t => G.sc === 'S1' && t.includes('(반대매매)');
+  for (const notice of G.notices) {
+    if (xpMaturity(notice)) queue.push(() => openS1MaturityNotice(notice));
+    else if (isS1ForcedSale(notice)) {
+      queue.push(() => openS1Notice('반대매매', notice));
+    }
   }
   if (st.first && st.mi % 12 === 0) queue.push(st.mi ? openYearEnd : openPlan);   // 2년차부터: 작년 결산 → 올해 돈 계획
   if (st.pause) {   // 하락 멈춤: 그 주의 실제 하락 보도가 있으면 그 뉴스를, 없으면 '최고점보다 −X%'
     const dn = st.pause.kind === 'drop' && news.find(e => e.drop);
     h.news = dn ? dn.text : pauseHeadline(st.pause); queue.push(() => openPause(st.pause));
   }
-  G.notices.filter(t => !xpMaturity(t)).forEach(toast);   // 창(결산·계획·멈춤)이 있으면 다 닫은 뒤에 뜸
+  G.notices.filter(t => !xpMaturity(t) && !isS1ForcedSale(t)).forEach(toast);   // 창(결산·계획·멈춤)이 있으면 다 닫은 뒤에 뜸
   if (!first) nextInQueue();
 }
 function pauseHeadline(p) {
@@ -986,7 +990,7 @@ function hideTip() { const tip = $('#art-tip'); if (tip) tip.hidden = true; }
 /* ---------- 만기 · 올해 돈 계획 ---------- */
 function smallModal(html) { $('#small-box').className = 'sm'; $('#small-box').innerHTML = html; $('#ov-small').hidden = false; }
 function closeSmall() { $('#ov-small').hidden = true; render(); doneModal(); }
-function showS1Maturity(title, body, actions) {
+function showS1Dialog(title, body, actions) {
   smallModal(`<div class="s1-tt"><b>${esc(title)}</b></div>
     <div class="s1-tb">${body}</div><div class="s1-ta">${actions}</div>`);
   const box = $('#small-box');
@@ -997,14 +1001,17 @@ function showS1Maturity(title, body, actions) {
 function openS1MaturityNotice(notice) {
   if (s3On()) { s3MatureNotice(notice); $('#mt-confirm').onclick = closeSmall; return; }
   const end = notice.indexOf('!');
-  showS1Maturity(notice.slice(0, end + 1), esc(notice.slice(end + 2)),
+  openS1Notice(notice.slice(0, end + 1), notice.slice(end + 2));
+}
+function openS1Notice(title, message) {
+  showS1Dialog(title, esc(message),
     '<button type="button" class="s1-ok" id="mt-confirm">확인</button>');
   $('#mt-confirm').onclick = closeSmall;
 }
 function openMature() {
   const g = G, tot = g.pendingMaturity.reduce((a, p) => a + p.amt + p.interest, 0), pr = g.pendingMaturity.reduce((a, p) => a + p.amt, 0);
   if (g.sc === 'S1' && !guideOnly) {
-    showS1Maturity('예금 만기!', `원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}
+    showS1Dialog('예금 만기!', `원금 ${won(pr)} + 이자 ${won(tot - pr)} (세후) = ${won(tot)}
 지금 1년 정기예금 금리는 <b>연 ${g.month.dep}%</b>예요.<br>다시 넣으면 만원 단위만 넣고 나머지는 현금으로 받아요.`,
       '<button type="button" class="s1-ok" id="mt-cash">현금으로 받기</button><button type="button" class="s1-ok" id="mt-renew">다시 1년 예금 ▶</button>');
   } else if (s3On()) {
