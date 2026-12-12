@@ -993,3 +993,20 @@ body:has(#stage[data-scenario="S1"]) { background: #102951; }
   line-height: 1.45;
   & span { display: inline-block; white-space: nowrap; }
 }
+#stage[data-scenario="S1"] #drawer .s1-trade-grid fieldset:has(.s1-sale-details) {
+  overflow: auto;
+  justify-content: flex-start;
+  gap: 0;
+  padding-top: 3px;
+  & > * { flex-shrink: 0; }
+  & .s1-sale-details {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    column-gap: 10px;
+    text-align: left;
+    line-height: 1.3;
+  }
+  & .s1-sale-details > div { display: contents; }
+  & .s1-sale-details span { word-break: keep-all; overflow-wrap: anywhere; }
+  & .s1-sale-details span:only-child { grid-column: 1 / -1; }
+}

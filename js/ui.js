@@ -572,8 +572,14 @@ function whyCol() {
 }
 function ymLabel(ym) { const mi = monthsBetween(G.months[0].ym, ym); return `${Math.floor(mi / 12) + 1}년차 ${mi % 12 + 1}월`; }
 
+// 항목 안의 숫자와 단위는 함께 두고, 공간이 부족하면 항목 단위로 줄을 바꾼다.
+function s1SaleDetails(rows) {
+  return '<div class="dw-info s1-sale-details">' + rows.map(row =>
+    '<div>' + row.map(part => '<span>' + esc(part) + '</span>').join('') + '</div>').join('') + '</div>';
+}
 function drawDrawer() {
   const d = drawer, g = G, s = g.s, m = g.month, A = d.asset, buy = d.tab === 0;
+  const s1Sale = g.sc === 'S1' && !guideOnly && d.host === '#drawer' && !buy;
   const showHoldingsSummary = g.sc !== 'S1';
   let c1 = '', c2 = '', act = '', row = '', warn = '', wkey = 'price';
   d.max = 0; d.span = false;
@@ -629,8 +635,15 @@ function drawDrawer() {
       let info = `1주 ${won(p)} · 보유 ${fmt(h.n)}주`;
       if (mg) info += h.loan ? `<br>빌린 돈 ${won(h.loan)} · 담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}% · 이자 연 ${g.marginRate().toFixed(2)}%` : ` · 이자 연 ${g.marginRate().toFixed(2)}%`;
       else if (h.n) info += buy ? ` · 평균단가 ${won(h.cost / h.n)}` : `<br>평균단가 ${won(h.cost / h.n)} · 지금 팔면 ${pctTxt(p / (h.cost / h.n) - 1)}`;
-      const stockSale = g.sc === 'S1' && !guideOnly && d.host === '#drawer' && !mg && !buy;
-      if (stockSale) {
+      if (s1Sale && mg) {
+        // marginSell과 같은 거래세·상환액 기준. 이미 현금으로 낸 이자는 제외.
+        const equity = p * h.n * (1 - g._mTax(d.prod)) - h.loan;
+        c1 += s1SaleDetails([
+          [`보유 ${fmt(h.n)}주`, `지금 팔면 ${pctTxt(equity / h.cost - 1)}`],
+          [`1주 ${won(p)}`, `빌린 돈 ${won(h.loan)}`],
+          [`담보비율 ${Math.round(g.marginRatio(d.prod) * 100)}%`, `이자 연 ${g.marginRate().toFixed(2)}%`]
+        ]);
+      } else if (s1Sale) {
         const rows = info.split('<br>').map(line => '<div>' + line.split(' · ').map((part, i) =>
           `<span>${i ? '/ ' : ''}${part}</span>`).join(' ') + '</div>');
         c1 += `<div class="dw-info s1-stock-sale-info">${rows.join('')}</div>`;
@@ -650,12 +663,26 @@ function drawDrawer() {
     if (!d.prod || !avail[d.prod]) d.prod = 'fund';
     c1 = `<div class="dw-lab">종류</div><div class="chips">${Object.entries(prods).map(([k, n]) => `<button data-prod="${k}" class="${d.prod === k ? 'on' : ''}" ${avail[k] ? '' : 'disabled title="아직 상장 전"'}>${n}</button>`).join('')}</div>`;
     if (d.prod === 'fund') {
-      c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 보수 연 ${fundFee(g.step.ym)}% · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
+      if (s1Sale && s.fund.cost > 0) {
+        const value = s.fund.units * g.fundPx;
+        c1 += s1SaleDetails([
+          [`가진 펀드 ${won(value)}`, `지금 팔면 ${pctTxt(value / s.fund.cost - 1)}`],
+          [`투자 원금 ${won(s.fund.cost)}`, `보수 연 ${fundFee(g.step.ym)}%`],
+          ['코스피200 지수를 따라가요']
+        ]);
+      } else c1 += `<div class="dw-info">코스피200 지수를 따라가요 · 보수 연 ${fundFee(g.step.ym)}% · 가진 펀드 ${won(s.fund.units * g.fundPx)}</div>`;
       c2 = moneyCol('얼마?');
     } else {
       const p = d.prod === 'lev' ? g.levPx : g.etfPx, h = s[d.prod];
       d.max = buy ? Math.floor(s.cash / p) : h.n;
-      c1 += `<div class="dw-info">${d.prod === 'lev' ? '코스피200 하루 움직임의 2배를 따라가요' : '코스피200 지수를 따라가요'} · 1주 ${won(p)} · 보유 ${fmt(h.n)}주</div>`;
+      const description = d.prod === 'lev' ? '코스피200 하루 움직임의 2배를 따라가요' : '코스피200 지수를 따라가요';
+      if (s1Sale && h.n && h.cost > 0) {
+        c1 += s1SaleDetails([
+          [`보유 ${fmt(h.n)}주`, `지금 팔면 ${pctTxt(p * h.n / h.cost - 1)}`],
+          [`1주 ${won(p)}`, `평균단가 ${won(h.cost / h.n)}`],
+          [description]
+        ]);
+      } else c1 += `<div class="dw-info">${description} · 1주 ${won(p)} · 보유 ${fmt(h.n)}주</div>`;
       c2 = qtyCol('몇 주?', '주') + (d.qty ? `<div class="dw-info">${won(d.qty * p)}</div>` : '');
     }
     act = buy ? '사기 ▶' : '팔기 ▶';
