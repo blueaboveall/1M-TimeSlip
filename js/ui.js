@@ -19,23 +19,8 @@ let toastQ = [], toastBusy = false, toastTimer = 0;
 let drawer = null;
 let queue = [];                    // 차례로 띄울 창 (만기 → 돈 계획 → 멈춤)
 
-/* ---------- 화면 고정: 핀치 줌·확대 단축키·화면 끌기(튕김) 막기 ---------- */
-(function lockViewport() {
-  const opt = { passive: false };
-  // 안쪽 스크롤 칸(뉴스·주변의 이야기·목록·결과 화면)에서만 손가락 스크롤 허용
-  const scrollable = el => {
-    for (; el && el !== document.body; el = el.parentElement) {
-      const cs = getComputedStyle(el);
-      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return true;
-    }
-    return false;
-  };
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault(); }, opt);   // 두 손가락 = 핀치 줌
-  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), opt));   // 사파리(아이패드·맥) 핀치
-  document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, opt);   // 노트북 터치패드 핀치(크롬·엣지)
-  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault(); });   // Ctrl/⌘ + − 0 확대·축소
-  // 두 번 톡 확대는 CSS(touch-action)로 막음. 여기서 막으면 +/− 버튼을 빨리 두 번 누를 때 두 번째가 안 눌려서
-})();
+// 핀치 줌과 확대 후 이동은 브라우저에 맡기고 키보드 확대 단축키만 제한한다.
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault(); });   // Ctrl/⌘ + − 0 확대·축소
 
 /* ---------- 시작 ---------- */
 async function boot() {
